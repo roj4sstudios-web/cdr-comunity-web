@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CDR Comunity</title>
+  <meta name="description" content="Entra al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
+  <!-- Open Graph / Vista previa para Discord, WhatsApp y redes -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CDR Comunity">
+  <meta property="og:title" content="CDR Comunity — Bot R, Cuentas & Scrims">
+  <meta property="og:description" content="Únete al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
+  <meta property="og:image" content="banner.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="CDR Comunity — Bot R, Cuentas & Scrims">
+  <meta name="twitter:description" content="Únete al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
+  <meta name="twitter:image" content="banner.webp">
+  <link rel="icon" type="image/png" id="favicon" href="media/favicon_blanco.png?v=3">
+  <script>
+    // Icono blanco en tema oscuro y negro en tema claro (según el sistema)
+    const temaOscuro = window.matchMedia('(prefers-color-scheme: dark)');
+    const ponerFavicon = () => {
+      document.getElementById('favicon').href =
+        temaOscuro.matches ? 'media/favicon_blanco.png?v=3' : 'media/favicon_negro.png?v=3';
+    };
+    ponerFavicon();
+    temaOscuro.addEventListener('change', ponerFavicon);
+  </script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Barlow:wght@500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="barra-tema">
+    <button type="button" class="btn-perfil" id="btn-abrir-perfil">
+      <img id="avatar-perfil-btn" class="avatar-perfil-btn" src="media/silueta_mejorada.png" alt="Avatar">
+      <span id="texto-perfil">Iniciar sesión</span>
+    </button>
+
+    <button type="button" class="switch-tema" id="toggle-tema" role="switch" aria-checked="false" aria-label="Cambiar entre tema oscuro y claro">
+      <span class="icono-tema luna" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </span>
+      <span class="icono-tema sol" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>
+        </svg>
+      </span>
+      <span class="perilla-tema" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <div class="palma pi" aria-hidden="true"><img src="palm.webp" alt=""></div>
+  <div class="palma pd" aria-hidden="true"><img src="palm.webp" alt=""></div>
+
+  <header class="contenedor">
+    <img class="banner" src="banner.webp" alt="Banner de CDR Comunity">
+  </header>
+
+  <div class="cinta" aria-hidden="true"><div id="c1"></div></div>
+
+  <main class="contenedor">
+    <img class="logo" src="media/logo_redondo.png" alt="CDR Comunity">
+    <h1>Bienvenido a CDR Comunity</h1>
+    <p>Entra a nuestro servidor y únete a la comunidad.</p>
+
+    <div class="acciones">
+      <a class="btn" id="discord" href="https://discord.gg/ux8vZk8SnV" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
+          <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+        </svg>
+        <span>Únete al Discord</span>
+      </a>
+      <button type="button" class="btn-sec" id="copiar">Copiar enlace</button>
+    </div>
+
+    <p id="aviso" role="status" aria-live="polite"></p>
+
+    <section class="productos-wrap" id="productos" aria-labelledby="prod-titulo">
+      <div class="prod-head">
+        <span class="etiqueta">NUESTROS PRODUCTOS</span>
+        <h2 id="prod-titulo">Bot R, Cuentas &amp; Scrims</h2>
+        <p>Todo lo que ofrece CDR Comunity en WhatsApp, ventas de cuentas y torneos.</p>
+      </div>
+
+      <div class="productos-grid">
+        <article class="productos carta-izq" aria-labelledby="botr-titulo">
+          <div class="card-head">
+            <span class="etiqueta-sm">WHATSAPP BOT</span>
+            <h3 id="botr-titulo">Bot R — WhatsApp</h3>
+            <p>Bot modular en Node.js (ESM), Baileys y Supabase. Prefijo: <code>.</code> (punto). Ideal para grupos; algunos comandos responden en privado.</p>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Categorías de Bot R">
+            <button type="button" class="tab activa" role="tab" aria-selected="true" data-tab="generales">Generales (8)</button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="admins">Admins (7)</button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="auto">Automáticos</button>
+          </div>
+
+          <div class="panel" id="panel-generales" role="tabpanel">
+            <ul class="lista-cmds">
+              <li><code>.menu</code> <span>Lista de comandos con animación (GIF) de Bot R; si falla el envío, manda solo texto.</span></li>
+              <li><code>.bot &lt;pregunta&gt;</code> <span>IA (Gemini) en español o idioma del usuario; usa el mensaje respondido si va vacío. Máx. 3500 caracteres.</span></li>
+              <li><code>.afk &lt;razón&gt;</code> <span>Modo AFK obligatorio; al mencionarte avisa minutos ausente y razón.</span></li>
+              <li><code>.salirafk</code> <span>Quita tu modo AFK.</span></li>
+              <li><code>.reglas</code> <span>Muestra las reglas guardadas del grupo.</span></li>
+              <li><code>.tiktok &lt;url&gt;</code> <span>Alias <code>.tt</code>. Descarga sin marca de agua (tikwm.com). Rechaza fotos y &gt; 60 MB.</span></li>
+              <li><code>.sticker</code> <span>Alias <code>.s</code>. Imagen, GIF o video corto (máx. 10 s / 20 MB) a 512×512 transparente (≤ 1 MB).</span></li>
+              <li><code>.ver</code> <span>Reenvía un “ver una vez” recibido por el bot conectado en la última hora.</span></li>
+            </ul>
+          </div>
+
+          <div class="panel" id="panel-admins" role="tabpanel" hidden>
+            <ul class="lista-cmds">
+              <li><code>.tagall [mensaje]</code> <span>Menciona a todos en tandas con pausa corta para evitar saturación.</span></li>
+              <li><code>.hidetag &lt;mensaje&gt;</code> <span>También <code>.tag</code>. Menciona sin listar nombres; admite mensaje respondido.</span></li>
+              <li><code>.mute @usuario</code> <span>Borra automáticamente lo que escriba en el grupo (requiere admin).</span></li>
+              <li><code>.unmute @usuario</code> <span>Quita el mute.</span></li>
+              <li><code>.ban @usuario</code> <span>Expulsa del grupo; no afecta a admins ni a sí mismo.</span></li>
+              <li><code>.grupo abrir | cerrar</code> <span>Abre el chat a todos o lo restringe a admins.</span></li>
+              <li><code>.setreglas &lt;texto&gt;</code> <span>Guarda reglas (máx. 4000 caracteres, conserva saltos de línea).</span></li>
+            </ul>
+          </div>
+
+          <div class="panel" id="panel-auto" role="tabpanel" hidden>
+            <ul class="lista-cmds">
+              <li><code>Vigilante mute</code> <span>Elimina mensajes de usuarios muteados.</span></li>
+              <li><code>Vigilante AFK</code> <span>Avisa cuando mencionan a alguien ausente.</span></li>
+              <li><code>Copia ver una vez</code> <span>Guarda en memoria 1 hora (máx. 20) para recuperar con <code>.ver</code>.</span></li>
+              <li><code>Reconexión</code> <span>Reintenta automáticamente si cae la conexión con WhatsApp.</span></li>
+              <li><code>Resiliencia</code> <span>Errores controlados y aviso en consola si WhatsApp rechaza un envío.</span></li>
+            </ul>
+          </div>
+
+          <div class="acciones">
+            <a class="btn btn-wa" id="whatsapp" href="#" target="_blank" rel="noopener noreferrer">
+              <span>Solicitar / probar Bot R</span>
+            </a>
+            <button type="button" class="btn-sec" id="copiar-cmds">Copiar resumen de comandos</button>
+          </div>
+          <p id="aviso-prod" role="status" aria-live="polite"></p>
+
+          <div class="venta-bot venta-pro" id="venta-bot" aria-labelledby="venta-titulo">
+            <span class="etiqueta-pill">LICENCIAS &amp; KEYS</span>
+            <h4 id="venta-titulo" class="venta-titulo">
+              COMPRAR <span class="venta-acento">BOT R</span>
+            </h4>
+            <p class="venta-sub">Elige tu plan y tu método de pago</p>
+
+            <div class="planes-grid planes-pro">
+              <button type="button" class="plan-card" data-plan="weekly">
+                <strong class="plan-nombre">1 Semana</strong>
+                <div class="plan-precio">
+                  <span class="precio-num">$5</span>
+                  <span class="precio-moneda">USD</span>
+                </div>
+                <span class="plan-nota">Ideal para probar</span>
+              </button>
+
+              <div class="plan-card plan-activo" data-plan="monthly">
+                <span class="plan-badge badge-popular">★ MÁS POPULAR</span>
+                <strong class="plan-nombre">Mensual</strong>
+                <div class="plan-precio">
+                  <span class="precio-num" id="precio-mensual">$10</span>
+                  <span class="precio-moneda">USD</span>
+                </div>
+                <div class="meses-ctrl" aria-label="Cantidad de meses">
+                  <button type="button" id="menos-mes" aria-label="Restar un mes">−</button>
+                  <span id="cant-meses">1 mes</span>
+                  <button type="button" id="mas-mes" aria-label="Sumar un mes">+</button>
+                </div>
+              </div>
+
+              <button type="button" class="plan-card" data-plan="quarterly">
+                <span class="plan-badge badge-ahorro">AHORRAS $10</span>
+                <strong class="plan-nombre">3 Meses</strong>
+                <div class="plan-precio">
+                  <span class="precio-num">$20</span>
+                  <span class="precio-moneda">USD</span>
+                </div>
+                <span class="plan-nota">≈ $6.67 al mes</span>
+              </button>
+            </div>
+
+            <div class="metodo-header">MÉTODO DE PAGO</div>
+
+            <div class="metodos-pago metodos-pro" role="radiogroup" aria-label="Método de pago">
+              <label class="metodo-opcion metodo-activo">
+                <input type="radio" name="metodo_pago" value="zelle" checked>
+                <img src="media/zelle.webp" alt="Zelle" class="metodo-ico-img">
+                <div class="metodo-txt">
+                  <strong>Zelle <span class="check-metodo">✓</span></strong>
+                  <span>Verificación manual</span>
+                </div>
+              </label>
+
+              <label class="metodo-opcion">
+                <input type="radio" name="metodo_pago" value="paypal">
+                <img src="media/paypal-logo-download.webp" alt="PayPal" class="metodo-ico-img">
+                <div class="metodo-txt">
+                  <strong>PayPal <span class="check-metodo">✓</span></strong>
+                  <span>Automático · Key instantánea</span>
+                </div>
+              </label>
+
+              <label class="metodo-opcion metodo-disabled">
+                <input type="radio" name="metodo_pago" value="azul">
+                <img src="media/Azul_logo.webp" alt="Azul" class="metodo-ico-img">
+                <div class="metodo-txt">
+                  <strong>Azul (Popular en República Dominicana) <span class="check-metodo">✓</span></strong>
+                  <span>Próximamente</span>
+                </div>
+              </label>
+            </div>
+
+            <div id="box-zelle" class="box-zelle box-zelle-pro">
+              <p class="zelle-info">
+                Los datos de Zelle se entregan en privado por ticket en Discord o soporte.
+                Pon tu <code>@usuario</code> en el concepto y completa estos datos.
+                <a class="zelle-ticket-link" href="https://discord.gg/ux8vZk8SnV" target="_blank" rel="noopener noreferrer">
+                  Pedir datos por ticket →
+                </a>
+              </p>
+
+              <div class="zelle-fields zelle-fields-pro">
+                <input type="text" id="zelle-sender" placeholder="Nombre del titular que envía" maxlength="80">
+                <input type="text" id="zelle-ref" placeholder="Código / número de confirmación" maxlength="64">
+              </div>
+            </div>
+
+            <label class="legal-check legal-check-pro">
+              <input type="checkbox" id="acepto-legal">
+              <span>
+                Acepto
+                <a href="legal/terminos.html" target="_blank" rel="noopener">Términos</a>,
+                <a href="legal/privacidad.html" target="_blank" rel="noopener">Privacidad</a>,
+                <a href="legal/dpa.html" target="_blank" rel="noopener">DPA</a> y
+                <a href="legal/reembolso.html" target="_blank" rel="noopener">Política de Reembolso</a>
+              </span>
+            </label>
+
+            <div class="acciones">
+              <button type="button" class="btn-comprar-pro" id="btn-comprar-bot">
+                <span id="texto-comprar-bot">ENVIAR COMPROBANTE ZELLE — $10 USD</span>
+              </button>
+            </div>
+            <p id="aviso-venta" role="status" aria-live="polite"></p>
+          </div>
+        </article>
+
+        <article class="productos cuentas-card carta-der" aria-labelledby="cuentas-titulo">
+          <div class="card-head">
+            <span class="etiqueta-sm">DISCORD • #$ ¦ CUENTAS</span>
+            <h3 id="cuentas-titulo">Sistema de Ventas de Cuentas</h3>
+            <p>Compra y venta segura gestionada por tickets y verificación de administradores en CDR Comunity.</p>
+          </div>
+
+          <ul class="lista-cmds">
+            <li><code>Cómo funciona</code> <span>Las cuentas en el canal están disponibles; al agotarse o venderse se retiran del canal.</span></li>
+            <li><code>Cómo adquirir</code> <span>Abre un ticket en <code>#🎫・TICKETS</code> o etiqueta a un admin con el rol del servidor.</span></li>
+            <li><code>Cómo vender</code> <span>Abre un ticket en <code>#🎫・TICKETS</code> y explica tu caso; los admins la publican tras asegurarla.</span></li>
+            <li><code>Ficha de cada cuenta</code> <span>Incluye su <strong>Región</strong>, <strong>Precio</strong> y <strong>Plataforma</strong>.</span></li>
+          </ul>
+
+          <div class="acciones">
+            <a class="btn btn-wa" id="discord-cuentas" href="https://discord.gg/ux8vZk8SnV" target="_blank" rel="noopener noreferrer">
+              <span>Ir a Tickets / Cuentas</span>
+            </a>
+            <button type="button" class="btn-sec" id="copiar-cuentas">Copiar guía de cuentas</button>
+          </div>
+          <p id="aviso-cuentas" role="status" aria-live="polite"></p>
+        </article>
+
+        <article class="productos scrims-card carta-full" aria-labelledby="scrims-titulo">
+          <div class="card-head">
+            <span class="etiqueta-sm">WHATSAPP • COMPETITIVO</span>
+            <h3 id="scrims-titulo">Torneos y Scrims</h3>
+            <p>Grupos oficiales de práctica y competencia de CDR Comunity.</p>
+          </div>
+
+          <div class="scrims-lista">
+            <div class="scrim-item">
+              <img src="media/Logo%20wings%201.jpeg" alt="Logo de SCRIM WINGS">
+              <div class="scrim-info">
+                <h4>1. SCRIM WINGS</h4>
+                <a class="btn btn-wa" href="https://chat.whatsapp.com/DQR4CQE2YPmGpkWKTIY4j5" target="_blank" rel="noopener noreferrer">
+                  <span>Entrar a Scrim Wings</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="scrim-item">
+              <img src="media/Logo%20Wings%202.jpeg" alt="Logo de SCRIM WINGS 2">
+              <div class="scrim-info">
+                <h4>2. SCRIM WINGS 2</h4>
+                <a class="btn btn-wa" href="https://chat.whatsapp.com/DtXmLxFR1hpIXqOO8ZQQKS" target="_blank" rel="noopener noreferrer">
+                  <span>Entrar a Scrim Wings 2</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="acciones">
+            <button type="button" class="btn btn-wa" id="unirse-scrims">Unirse a los grupos</button>
+            <div class="scrims-elegir" id="scrims-elegir" hidden>
+              <a class="btn-sec" href="https://chat.whatsapp.com/DQR4CQE2YPmGpkWKTIY4j5" target="_blank" rel="noopener noreferrer">Abrir Scrim Wings 1</a>
+              <a class="btn-sec" href="https://chat.whatsapp.com/DtXmLxFR1hpIXqOO8ZQQKS" target="_blank" rel="noopener noreferrer">Abrir Scrim Wings 2</a>
+            </div>
+            <button type="button" class="btn-sec" id="copiar-scrims">Copiar enlaces de Scrims</button>
+          </div>
+          <p id="aviso-scrims" role="status" aria-live="polite"></p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div class="cinta inv" aria-hidden="true"><div id="c2"></div></div>
+
+  <div class="modal-backdrop" id="modal-auth" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-auth-titulo">
+      <button type="button" class="modal-cerrar" id="cerrar-modal-auth" aria-label="Cerrar">×</button>
+      <button type="button" class="modal-logo-cerrar" id="btn-logo-cerrar" aria-label="Cerrar ventana" title="Cerrar ventana">
+        <img src="media/logo_redondo.png" alt="Logo CDR Comunity">
+      </button>
+
+      <div id="vista-auth">
+        <span class="etiqueta-sm">CUENTA CDR</span>
+        <h3 id="modal-auth-titulo">Iniciar sesión</h3>
+
+        <div class="auth-tabs">
+          <button type="button" class="tab activa" id="tab-login">Entrar</button>
+          <button type="button" class="tab" id="tab-register">Registrarse</button>
+        </div>
+
+        <form id="form-auth" class="form-auth">
+          <label>
+            Usuario
+            <input type="text" id="auth-user" autocomplete="username" placeholder="ej. rojas_r" required>
+            <small id="user-espacio-aviso" class="field-error" hidden>No se permiten espacios en el usuario.</small>
+          </label>
+          <label>
+            Contraseña
+            <div class="pass-wrap">
+              <input type="password" id="auth-pass" autocomplete="current-password" placeholder="Mínimo 6 caracteres" required>
+              <button type="button" class="btn-ver-pass" id="toggle-pass" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar contraseña">
+                <svg id="icono-ojo" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </label>
+
+          <div class="pass-meter-box" id="pass-meter-box" hidden>
+            <div class="pass-meter-track" aria-hidden="true">
+              <div class="pass-meter-fill" id="pass-meter-fill"></div>
+            </div>
+            <ul class="pass-req-list" id="pass-req-list"></ul>
+          </div>
+
+          <button type="submit" class="btn btn-wa" id="btn-submit-auth">Entrar</button>
+        </form>
+
+        <div class="auth-divider"><span>o</span></div>
+
+        <button type="button" class="btn-discord-oauth" id="btn-discord-auth">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+          </svg>
+          <span>Continuar con Discord</span>
+        </button>
+
+        <p id="aviso-auth" role="status" aria-live="polite"></p>
+      </div>
+
+      <div id="vista-perfil" hidden>
+        <div class="perfil-header">
+          <img id="perfil-avatar" class="perfil-avatar" src="media/silueta_mejorada.png" alt="Foto de perfil">
+          <div>
+            <span class="etiqueta-sm">MI PERFIL</span>
+            <h3 id="perfil-nombre">@usuario</h3>
+          </div>
+        </div>
+        <p>Historial de compras y licencias de Bot R.</p>
+
+        <div id="historial-lista" class="historial-lista"></div>
+
+        <div class="acciones">
+          <button type="button" class="btn-sec" id="btn-logout">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>

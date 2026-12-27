@@ -1,0 +1,6 @@
+>> npx serve . -l 5500
+
+
+terminal 2:
+
+>> node --env-file=.env backend/create-checkout.mjs

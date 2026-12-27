@@ -1,0 +1,14 @@
+{
+  "name": "cdr-comunity-web",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env backend/create-checkout.mjs",
+    "serve": "npx serve . -l tcp://127.0.0.1:5500"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "cors": "^2.8.5",
+    "express": "^4.19.2"
+  }
+}

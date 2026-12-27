@@ -1,0 +1,334 @@
+﻿import crypto from "node:crypto";
+import express from "express";
+import cors from "cors";
+import {
+  registrarUsuario,
+  loginUsuario,
+  loginORegistrarConDiscord,
+  obtenerUsuarioPorToken,
+  cerrarSesion,
+  obtenerHistorialUsuario,
+  obtenerSuscripcionDeUsuario
+} from "./auth.mjs";
+import {
+  crearSolicitudZelle,
+  aprobarSolicitudZelle
+} from "./providers/zelle.mjs";
+import {
+  crearOrdenPayPal,
+  capturarOrdenPayPal
+} from "./providers/paypal.mjs";
+
+const app = express();
+const oauthStates = new Map();
+
+// Fuente única de verdad de precios en el servidor (nunca confiar en el cliente)
+const PRECIOS_PLAN_USD = {
+  weekly: 5,
+  quarterly: 20,
+  monthly_unit: 10
+};
+
+function calcularPrecioServidor(planCode, monthsQtyRaw) {
+  if (planCode === "weekly") {
+    return { plan_code: "weekly", months_qty: 0, amount_usd: PRECIOS_PLAN_USD.weekly };
+  }
+  if (planCode === "quarterly") {
+    return { plan_code: "quarterly", months_qty: 3, amount_usd: PRECIOS_PLAN_USD.quarterly };
+  }
+  if (planCode === "monthly") {
+    const meses = Math.floor(Number(monthsQtyRaw));
+    if (!Number.isFinite(meses) || meses < 1 || meses > 24) {
+      throw new Error("Cantidad de meses inválida (1 a 24).");
+    }
+    return {
+      plan_code: "monthly",
+      months_qty: meses,
+      amount_usd: meses * PRECIOS_PLAN_USD.monthly_unit
+    };
+  }
+  throw new Error("Plan inválido.");
+}
+
+function esAdminValido(req) {
+  const expected = String(process.env.ADMIN_API_KEY || "");
+  const received = String(req.headers["x-admin-key"] || "");
+  if (!expected || !received) return false;
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(received, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function crearOAuthState() {
+  const state = crypto.randomBytes(16).toString("hex");
+  oauthStates.set(state, Date.now() + 10 * 60 * 1000);
+  return state;
+}
+
+function validarOAuthState(state) {
+  const exp = oauthStates.get(state);
+  if (!exp) return false;
+  oauthStates.delete(state);
+  return Date.now() <= exp;
+}
+
+function leerBearer(req) {
+  const auth = String(req.headers.authorization || "");
+  return auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+}
+
+const allowedOrigins = (
+  process.env.CORS_ORIGINS ||
+  "http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000,http://127.0.0.1:3000"
+)
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, cb) {
+      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+      return cb(new Error("Origen no permitido por CORS"));
+    }
+  })
+);
+
+// Parser JSON
+app.use(express.json({ limit: "1mb" }));
+
+// Health check
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true });
+});
+
+// ---- AUTH DISCORD OAUTH2 ----
+app.get("/api/auth/discord", (_req, res) => {
+  const clientId = process.env.DISCORD_CLIENT_ID;
+  const redirectUri = process.env.DISCORD_REDIRECT_URI;
+  if (!clientId || !redirectUri) {
+    return res.status(500).send("Falta configurar DISCORD_CLIENT_ID o DISCORD_REDIRECT_URI.");
+  }
+
+  const state = crearOAuthState();
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: "identify",
+    state
+  });
+
+  return res.redirect(`https://discord.com/oauth2/authorize?${params.toString()}`);
+});
+
+app.get("/api/auth/discord/callback", async (req, res) => {
+  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5500";
+  const { code, state, error } = req.query;
+
+  if (error || !code || !state || !validarOAuthState(String(state))) {
+    return res.redirect(`${frontendUrl}/?auth_error=discord_cancelado`);
+  }
+
+  try {
+    const tokenRes = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: process.env.DISCORD_CLIENT_ID,
+        client_secret: process.env.DISCORD_CLIENT_SECRET,
+        grant_type: "authorization_code",
+        code: String(code),
+        redirect_uri: process.env.DISCORD_REDIRECT_URI
+      })
+    });
+
+    const tokenData = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) {
+      return res.redirect(`${frontendUrl}/?auth_error=discord_token`);
+    }
+
+    const userRes = await fetch("https://discord.com/api/users/@me", {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` }
+    });
+    const discordUser = await userRes.json();
+    if (!userRes.ok || !discordUser.id) {
+      return res.redirect(`${frontendUrl}/?auth_error=discord_perfil`);
+    }
+
+    const avatarUrl = discordUser.avatar
+      ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
+      : null;
+
+    const { token } = await loginORegistrarConDiscord({
+      discordId: String(discordUser.id),
+      discordUsername: String(discordUser.username || discordUser.global_name || "usuario"),
+      avatarUrl
+    });
+
+    return res.redirect(`${frontendUrl}/?auth_token=${encodeURIComponent(token)}`);
+  } catch (err) {
+    console.error("Error en OAuth2 Discord:", err);
+    return res.redirect(`${frontendUrl}/?auth_error=discord_servidor`);
+  }
+});
+
+// ---- AUTH CLÁSICO ----
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const { username, password } = req.body || {};
+    const result = await registrarUsuario(username, password);
+    return res.status(201).json(result);
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo registrar." });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { username, password } = req.body || {};
+    const result = await loginUsuario(username, password);
+    return res.json(result);
+  } catch (err) {
+    return res.status(401).json({ error: err.message || "Credenciales inválidas." });
+  }
+});
+
+app.post("/api/auth/logout", async (req, res) => {
+  await cerrarSesion(leerBearer(req));
+  return res.json({ ok: true });
+});
+
+app.get("/api/auth/me", async (req, res) => {
+  const user = await obtenerUsuarioPorToken(leerBearer(req));
+  if (!user) return res.status(401).json({ error: "No autenticado." });
+  return res.json({ user });
+});
+
+// ---- HISTORIAL PRIVADO POR USUARIO (sin IDOR) ----
+app.get("/api/my-subscriptions", async (req, res) => {
+  const user = await obtenerUsuarioPorToken(leerBearer(req));
+  if (!user) return res.status(401).json({ error: "Inicia sesión para ver tu historial." });
+  try {
+    const items = await obtenerHistorialUsuario(user.id);
+    return res.json({ items });
+  } catch (err) {
+    console.error("Error cargando historial:", err);
+    return res.status(500).json({ error: "No se pudo cargar el historial." });
+  }
+});
+
+app.get("/api/my-subscriptions/:id", async (req, res) => {
+  const user = await obtenerUsuarioPorToken(leerBearer(req));
+  if (!user) return res.status(401).json({ error: "No autenticado." });
+  try {
+    const item = await obtenerSuscripcionDeUsuario(req.params.id, user.id);
+    if (!item) return res.status(404).json({ error: "Suscripción no encontrada." });
+    return res.json({ item });
+  } catch (err) {
+    return res.status(400).json({ error: "ID inválido." });
+  }
+});
+
+// ---- PAYPAL (precios validados en el servidor + sesión obligatoria) ----
+app.post("/api/payments/paypal/create-order", async (req, res) => {
+  try {
+    const { plan_code, months_qty, legal_accepted } = req.body || {};
+    if (!legal_accepted) {
+      return res.status(400).json({ error: "Debes aceptar los documentos legales." });
+    }
+
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) {
+      return res.status(401).json({ error: "Debes iniciar sesión o crear una cuenta antes de pagar." });
+    }
+
+    const precio = calcularPrecioServidor(plan_code, months_qty);
+
+    const result = await crearOrdenPayPal({
+      planCode: precio.plan_code,
+      monthsQty: precio.months_qty,
+      legalAcceptedAt: new Date().toISOString(),
+      userId: user.id
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo crear la orden de PayPal." });
+  }
+});
+
+app.post("/api/payments/paypal/capture-order", async (req, res) => {
+  try {
+    const { order_id } = req.body || {};
+    if (!order_id) {
+      return res.status(400).json({ error: "Falta order_id." });
+    }
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) {
+      return res.status(401).json({ error: "Debes iniciar sesión para confirmar tu pago." });
+    }
+    const result = await capturarOrdenPayPal({
+      orderId: String(order_id),
+      userIdFallback: user.id
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo confirmar el pago de PayPal." });
+  }
+});
+
+// ---- ZELLE (precios validados en el servidor + sesión obligatoria, solo pending_review) ----
+app.post("/api/payments/zelle/request", async (req, res) => {
+  try {
+    const { plan_code, months_qty, legal_accepted, sender_name, reference } = req.body || {};
+    if (!legal_accepted) {
+      return res.status(400).json({ error: "Debes aceptar los documentos legales." });
+    }
+
+    const precio = calcularPrecioServidor(plan_code, months_qty);
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) {
+      return res.status(401).json({ error: "Inicia sesión antes de enviar tu pago por Zelle." });
+    }
+
+    const result = await crearSolicitudZelle({
+      planCode: precio.plan_code,
+      monthsQty: precio.months_qty,
+      legalAcceptedAt: new Date().toISOString(),
+      senderName: sender_name,
+      reference,
+      userId: user.id
+    });
+
+    return res.status(201).json({
+      ok: true,
+      message:
+        "Comprobante recibido. Tu pago quedó en revisión (pending_review). No se emitirá ninguna key hasta verificar el depósito.",
+      subscription: result.subscription
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo registrar la solicitud Zelle." });
+  }
+});
+
+// ---- ADMIN (comparación timingSafeEqual de x-admin-key) ----
+app.post("/api/admin/payments/zelle/:id/approve", async (req, res) => {
+  if (!esAdminValido(req)) {
+    return res.status(403).json({ error: "No autorizado." });
+  }
+  try {
+    const result = await aprobarSolicitudZelle({
+      subscriptionId: req.params.id,
+      adminNote: String(req.body?.note || "")
+    });
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo aprobar la solicitud." });
+  }
+});
+
+const port = Number(process.env.PORT || 3000);
+app.listen(port, () => {
+  console.log(`Backend seguro (Auth + Discord + Zelle + PayPal) activo en http://localhost:${port}`);
+});
