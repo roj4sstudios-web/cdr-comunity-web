@@ -7,16 +7,6 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-// Solo expone a la UI lo mínimo necesario (nunca password_hash, discord_id ni correos)
-function sanitizarUsuario(user) {
-  if (!user) return null;
-  return {
-    id: user.id,
-    username: user.username,
-    avatar_url: user.avatar_url || null
-  };
-}
-
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -61,17 +51,39 @@ async function crearSesion(userId) {
   return token;
 }
 
+export async function calcularProgresoVIP(userId) {
+  const { count, error } = await supabase
+    .from("bot_subscriptions")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .in("status", ["active", "expired"]);
+
+  if (error) return 0;
+  return count || 0;
+}
+
+function enriquecerUsuario(user, purchases = 0) {
+  const role = user.role || "common";
+  const effective_role = role === "common" && purchases >= 3 ? "vip" : role;
+  return {
+    id: user.id,
+    username: user.username,
+    discord_id: user.discord_id || null,
+    avatar_url: user.avatar_url || null,
+    role,
+    purchases,
+    effective_role
+  };
+}
+
 export async function registrarUsuario(username, password) {
-  const raw = String(username || "").trim();
-  if (/\s/.test(raw)) {
+  if (/\s/.test(String(username || "").trim())) {
     throw new Error("El usuario no puede contener espacios.");
   }
-
-  const userClean = normalizeUsername(raw);
+  const userClean = normalizeUsername(username);
   if (userClean.length < 3 || userClean.length > 32) {
     throw new Error("El usuario debe tener entre 3 y 32 caracteres.");
   }
-
   const pass = String(password || "");
   if (pass.length < 6 || !/[A-Z]/.test(pass) || !/\d/.test(pass)) {
     throw new Error("La contraseña requiere mínimo 6 caracteres, 1 mayúscula y 1 número.");
@@ -80,8 +92,8 @@ export async function registrarUsuario(username, password) {
   const passwordHash = hashPassword(pass);
   const { data: user, error } = await supabase
     .from("bot_users")
-    .insert({ username: userClean, password_hash: passwordHash })
-    .select("id, username, avatar_url")
+    .insert({ username: userClean, password_hash: passwordHash, role: "common" })
+    .select("id, username, discord_id, avatar_url, role, created_at")
     .single();
 
   if (error) {
@@ -90,14 +102,14 @@ export async function registrarUsuario(username, password) {
   }
 
   const token = await crearSesion(user.id);
-  return { token, user: sanitizarUsuario(user) };
+  return { token, user: enriquecerUsuario(user, 0) };
 }
 
 export async function loginUsuario(username, password) {
   const userClean = normalizeUsername(username);
   const { data: user, error } = await supabase
     .from("bot_users")
-    .select("id, username, password_hash, avatar_url")
+    .select("id, username, password_hash, discord_id, avatar_url, role")
     .eq("username", userClean)
     .maybeSingle();
 
@@ -105,14 +117,18 @@ export async function loginUsuario(username, password) {
     throw new Error("Usuario o contraseña incorrectos.");
   }
 
+  const purchases = await calcularProgresoVIP(user.id);
   const token = await crearSesion(user.id);
-  return { token, user: sanitizarUsuario(user) };
+  return {
+    token,
+    user: enriquecerUsuario(user, purchases)
+  };
 }
 
 export async function loginORegistrarConDiscord({ discordId, discordUsername, avatarUrl }) {
   const { data: existing, error: findErr } = await supabase
     .from("bot_users")
-    .select("id, username, avatar_url")
+    .select("id, username, discord_id, avatar_url, role")
     .eq("discord_id", discordId)
     .maybeSingle();
 
@@ -126,12 +142,13 @@ export async function loginORegistrarConDiscord({ discordId, discordUsername, av
         avatar_url: avatarUrl
       })
       .eq("id", existing.id)
-      .select("id, username, avatar_url")
+      .select("id, username, discord_id, avatar_url, role")
       .single();
 
     if (updErr) throw updErr;
+    const purchases = await calcularProgresoVIP(updated.id);
     const token = await crearSesion(updated.id);
-    return { token, user: sanitizarUsuario(updated) };
+    return { token, user: enriquecerUsuario(updated, purchases) };
   }
 
   const base = normalizeUsername(discordUsername) || `user_${discordId.slice(-6)}`;
@@ -154,15 +171,16 @@ export async function loginORegistrarConDiscord({ discordId, discordUsername, av
       password_hash: null,
       discord_id: discordId,
       discord_username: discordUsername,
-      avatar_url: avatarUrl
+      avatar_url: avatarUrl,
+      role: "common"
     })
-    .select("id, username, avatar_url")
+    .select("id, username, discord_id, avatar_url, role")
     .single();
 
   if (insErr) throw insErr;
 
   const token = await crearSesion(created.id);
-  return { token, user: sanitizarUsuario(created) };
+  return { token, user: enriquecerUsuario(created, 0) };
 }
 
 export async function obtenerUsuarioPorToken(token) {
@@ -182,11 +200,13 @@ export async function obtenerUsuarioPorToken(token) {
 
   const { data: user } = await supabase
     .from("bot_users")
-    .select("id, username, avatar_url")
+    .select("id, username, discord_id, avatar_url, role")
     .eq("id", session.user_id)
     .maybeSingle();
 
-  return sanitizarUsuario(user);
+  if (!user) return null;
+  const purchases = await calcularProgresoVIP(user.id);
+  return enriquecerUsuario(user, purchases);
 }
 
 export async function cerrarSesion(token) {
@@ -194,7 +214,6 @@ export async function cerrarSesion(token) {
   await supabase.from("bot_sessions").delete().eq("token_hash", hashToken(token));
 }
 
-// Solo devuelve suscripciones pertenecientes al userId autenticado
 export async function obtenerHistorialUsuario(userId) {
   const { data, error } = await supabase
     .from("bot_subscriptions")
@@ -243,4 +262,49 @@ export async function obtenerSuscripcionDeUsuario(subscriptionId, userId) {
     expires_at: row.expires_at,
     created_at: row.created_at
   };
+}
+
+export async function listarUsuariosAdmin() {
+  const { data: users, error } = await supabase
+    .from("bot_users")
+    .select("id, username, discord_username, role, avatar_url, created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  const { data: subs } = await supabase
+    .from("bot_subscriptions")
+    .select("user_id, status")
+    .in("status", ["active", "expired"]);
+
+  const conteo = {};
+  for (const s of subs || []) {
+    if (s.user_id) conteo[s.user_id] = (conteo[s.user_id] || 0) + 1;
+  }
+
+  return (users || []).map((u) => {
+    const purchases = conteo[u.id] || 0;
+    const isAutoVip = (u.role || "common") === "common" && purchases >= 3;
+    return {
+      ...u,
+      role: u.role || "common",
+      purchases,
+      effective_role: isAutoVip ? "vip" : u.role || "common"
+    };
+  });
+}
+
+export async function actualizarRolUsuario(targetUserId, newRole) {
+  if (!["common", "vip", "admin"].includes(newRole)) {
+    throw new Error("Rol inválido.");
+  }
+  const { data, error } = await supabase
+    .from("bot_users")
+    .update({ role: newRole })
+    .eq("id", targetUserId)
+    .select("id, username, role")
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data;
 }

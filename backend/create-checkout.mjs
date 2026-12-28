@@ -8,7 +8,9 @@ import {
   obtenerUsuarioPorToken,
   cerrarSesion,
   obtenerHistorialUsuario,
-  obtenerSuscripcionDeUsuario
+  obtenerSuscripcionDeUsuario,
+  listarUsuariosAdmin,
+  actualizarRolUsuario
 } from "./auth.mjs";
 import {
   crearSolicitudZelle,
@@ -231,7 +233,7 @@ app.get("/api/my-subscriptions/:id", async (req, res) => {
   }
 });
 
-// ---- PAYPAL (precios validados en el servidor + sesión obligatoria) ----
+// ---- PAYPAL (precios validados en el servidor) ----
 app.post("/api/payments/paypal/create-order", async (req, res) => {
   try {
     const { plan_code, months_qty, legal_accepted } = req.body || {};
@@ -239,18 +241,14 @@ app.post("/api/payments/paypal/create-order", async (req, res) => {
       return res.status(400).json({ error: "Debes aceptar los documentos legales." });
     }
 
-    const user = await obtenerUsuarioPorToken(leerBearer(req));
-    if (!user) {
-      return res.status(401).json({ error: "Debes iniciar sesión o crear una cuenta antes de pagar." });
-    }
-
     const precio = calcularPrecioServidor(plan_code, months_qty);
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
 
     const result = await crearOrdenPayPal({
       planCode: precio.plan_code,
       monthsQty: precio.months_qty,
       legalAcceptedAt: new Date().toISOString(),
-      userId: user.id
+      userId: user?.id || null
     });
     return res.json(result);
   } catch (err) {
@@ -265,12 +263,9 @@ app.post("/api/payments/paypal/capture-order", async (req, res) => {
       return res.status(400).json({ error: "Falta order_id." });
     }
     const user = await obtenerUsuarioPorToken(leerBearer(req));
-    if (!user) {
-      return res.status(401).json({ error: "Debes iniciar sesión para confirmar tu pago." });
-    }
     const result = await capturarOrdenPayPal({
       orderId: String(order_id),
-      userIdFallback: user.id
+      userIdFallback: user?.id || null
     });
     return res.json(result);
   } catch (err) {
@@ -278,7 +273,7 @@ app.post("/api/payments/paypal/capture-order", async (req, res) => {
   }
 });
 
-// ---- ZELLE (precios validados en el servidor + sesión obligatoria, solo pending_review) ----
+// ---- ZELLE (precios validados en el servidor, solo pending_review) ----
 app.post("/api/payments/zelle/request", async (req, res) => {
   try {
     const { plan_code, months_qty, legal_accepted, sender_name, reference } = req.body || {};
@@ -325,6 +320,39 @@ app.post("/api/admin/payments/zelle/:id/approve", async (req, res) => {
     return res.json(result);
   } catch (err) {
     return res.status(400).json({ error: err.message || "No se pudo aprobar la solicitud." });
+  }
+});
+
+// ---- PANEL DE ADMINISTRADOR ----
+async function requerirAdmin(req, res) {
+  const user = await obtenerUsuarioPorToken(leerBearer(req));
+  if (!user || user.role !== "admin") {
+    res.status(403).json({ error: "Acceso denegado: solo administradores." });
+    return null;
+  }
+  return user;
+}
+
+app.get("/api/admin/users", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    const users = await listarUsuariosAdmin();
+    return res.json({ users });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch("/api/admin/users/:id/role", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    const { role } = req.body || {};
+    const updated = await actualizarRolUsuario(req.params.id, role);
+    return res.json({ ok: true, user: updated });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
   }
 });
 

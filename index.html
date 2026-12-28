@@ -5,16 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CDR Comunity</title>
   <meta name="description" content="Entra al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
-  <!-- Open Graph / Vista previa para Discord, WhatsApp y redes -->
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="CDR Comunity">
-  <meta property="og:title" content="CDR Comunity — Bot R, Cuentas & Scrims">
-  <meta property="og:description" content="Únete al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
-  <meta property="og:image" content="https://cdr-comunity.netlify.app/banner.webp">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="CDR Comunity — Bot R, Cuentas & Scrims">
-  <meta name="twitter:description" content="Únete al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
-  <meta name="twitter:image" content="https://cdr-comunity.netlify.app/banner.webp">
   <link rel="icon" type="image/png" id="favicon" href="media/favicon_blanco.png?v=3">
   <script>
     // Icono blanco en tema oscuro y negro en tema claro (según el sistema)
@@ -378,14 +368,42 @@
       <div id="vista-perfil" hidden>
         <div class="perfil-header">
           <img id="perfil-avatar" class="perfil-avatar" src="media/silueta_mejorada.png" alt="Foto de perfil">
-          <div>
+          <div class="perfil-meta">
             <span class="etiqueta-sm">MI PERFIL</span>
-            <h3 id="perfil-nombre">@usuario</h3>
+            <div class="perfil-header-row">
+              <h3 id="perfil-nombre">@usuario</h3>
+              <span id="perfil-badge" class="user-badge badge-common">CLIENTE COMÚN</span>
+            </div>
           </div>
         </div>
-        <p>Historial de compras y licencias de Bot R.</p>
 
-        <div id="historial-lista" class="historial-lista"></div>
+        <div id="vip-progress-box" class="vip-progress-box" hidden>
+          <div class="vip-progress-top">
+            <span>Progreso a <strong>VIP</strong></span>
+            <span id="vip-progress-text">0 / 3 compras</span>
+          </div>
+          <div class="vip-progress-bar">
+            <div id="vip-progress-fill" class="vip-progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <button type="button" id="btn-abrir-admin" class="btn-admin-toggle" hidden>
+          Panel de Administrador
+        </button>
+
+        <div id="perfil-contenido-normal">
+          <p>Historial de compras y licencias de Bot R.</p>
+          <div id="historial-lista" class="historial-lista"></div>
+        </div>
+
+        <div id="vista-admin" class="vista-admin" hidden>
+          <div class="admin-top">
+            <strong>Gestión de Usuarios y Etiquetas</strong>
+            <button type="button" id="btn-volver-perfil" class="btn-link-sm">← Volver al perfil</button>
+          </div>
+          <input type="search" id="admin-search" class="admin-search" placeholder="Buscar por @usuario...">
+          <div id="admin-users-list" class="admin-users-list"></div>
+        </div>
 
         <div class="acciones">
           <button type="button" class="btn-sec" id="btn-logout">Cerrar sesión</button>

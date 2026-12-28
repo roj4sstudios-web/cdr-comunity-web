@@ -1,321 +1,351 @@
-import {
-  exportarComprobantePNG,
-  exportarComprobantePDF
-} from "./receipt-export.js";
+export function initAuthUI({ apiBase, onAuthChange }) {
+  const TOKEN_KEY = "cdr_auth_token";
+  const DEFAULT_AVATAR = "media/silueta_mejorada.png";
 
-const TOKEN_KEY = "cdr_auth_token";
-const DEFAULT_AVATAR = "media/silueta_mejorada.png";
-
-const SVG_OJO_ABIERTO = `
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-    <circle cx="12" cy="12" r="3"/>
-  </svg>
-`;
-
-const SVG_OJO_CERRADO = `
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
-    <line x1="1" y1="1" x2="23" y2="23"/>
-  </svg>
-`;
-
-function escapeHtml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function getStoredToken() {
-  try {
-    return localStorage.getItem(TOKEN_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-
-function setStoredToken(token) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {}
-}
-
-export function initAuthUI({ apiBase, onAuthChange } = {}) {
-  const modal = document.getElementById("modal-auth");
-  const btnAbrir = document.getElementById("btn-abrir-perfil");
-  const avatarPerfilBtn = document.getElementById("avatar-perfil-btn");
+  const btnAbrirPerfil = document.getElementById("btn-abrir-perfil");
   const textoPerfil = document.getElementById("texto-perfil");
+  const avatarPerfilBtn = document.getElementById("avatar-perfil-btn");
+  const perfilAvatar = document.getElementById("perfil-avatar");
+
+  const modalAuth = document.getElementById("modal-auth");
   const btnCerrar = document.getElementById("cerrar-modal-auth");
   const btnLogoCerrar = document.getElementById("btn-logo-cerrar");
 
   const vistaAuth = document.getElementById("vista-auth");
   const vistaPerfil = document.getElementById("vista-perfil");
-  const tituloAuth = document.getElementById("modal-auth-titulo");
-  const tabLogin = document.getElementById("tab-login");
-  const tabRegister = document.getElementById("tab-register");
-  const formAuth = document.getElementById("form-auth");
-  const inputUser = document.getElementById("auth-user");
-  const userEspacioAviso = document.getElementById("user-espacio-aviso");
-  const inputPass = document.getElementById("auth-pass");
-  const btnSubmit = document.getElementById("btn-submit-auth");
-  const btnDiscordAuth = document.getElementById("btn-discord-auth");
-  const avisoAuth = document.getElementById("aviso-auth");
-
-  const togglePass = document.getElementById("toggle-pass");
-  const iconoOjo = document.getElementById("icono-ojo");
-  const meterBox = document.getElementById("pass-meter-box");
-  const meterFill = document.getElementById("pass-meter-fill");
-  const reqList = document.getElementById("pass-req-list");
-
-  const perfilAvatar = document.getElementById("perfil-avatar");
   const perfilNombre = document.getElementById("perfil-nombre");
+  const perfilBadge = document.getElementById("perfil-badge");
+
+  const vipProgressBox = document.getElementById("vip-progress-box");
+  const vipProgressText = document.getElementById("vip-progress-text");
+  const vipProgressFill = document.getElementById("vip-progress-fill");
+
+  const btnAbrirAdmin = document.getElementById("btn-abrir-admin");
+  const perfilContenidoNormal = document.getElementById("perfil-contenido-normal");
+  const vistaAdmin = document.getElementById("vista-admin");
+  const btnVolverPerfil = document.getElementById("btn-volver-perfil");
+  const adminSearch = document.getElementById("admin-search");
+  const adminUsersList = document.getElementById("admin-users-list");
+
   const historialLista = document.getElementById("historial-lista");
   const btnLogout = document.getElementById("btn-logout");
 
+  const tabLogin = document.getElementById("tab-login");
+  const tabRegister = document.getElementById("tab-register");
+  const formAuth = document.getElementById("form-auth");
+  const authUser = document.getElementById("auth-user");
+  const authPass = document.getElementById("auth-pass");
+  const togglePass = document.getElementById("toggle-pass");
+  const btnSubmitAuth = document.getElementById("btn-submit-auth");
+  const modalAuthTitulo = document.getElementById("modal-auth-titulo");
+  const avisoAuth = document.getElementById("aviso-auth");
+
+  const passMeterBox = document.getElementById("pass-meter-box");
+  const passMeterFill = document.getElementById("pass-meter-fill");
+  const passReqList = document.getElementById("pass-req-list");
+
+  const ADMIN_USERS_API = `${apiBase}/api/admin/users`;
+
   let mode = "login";
+  let currentToken = localStorage.getItem(TOKEN_KEY) || "";
   let currentUser = null;
-  let historialActual = [];
-  let espacioTimer = null;
-
-  avatarPerfilBtn?.addEventListener("error", () => {
-    if (!avatarPerfilBtn.src.endsWith(DEFAULT_AVATAR)) {
-      avatarPerfilBtn.src = DEFAULT_AVATAR;
-    }
-  });
-  perfilAvatar?.addEventListener("error", () => {
-    if (!perfilAvatar.src.endsWith(DEFAULT_AVATAR)) {
-      perfilAvatar.src = DEFAULT_AVATAR;
-    }
-  });
-
-  // Capturar retorno de Discord OAuth2 (?auth_token=... o ?auth_error=...)
-  const params = new URLSearchParams(window.location.search);
-  const urlToken = params.get("auth_token");
-  const urlError = params.get("auth_error");
-  if (urlToken) {
-    setStoredToken(urlToken);
-    params.delete("auth_token");
-    const newQuery = params.toString();
-    window.history.replaceState({}, "", `${window.location.pathname}${newQuery ? `?${newQuery}` : ""}`);
-  } else if (urlError) {
-    if (avisoAuth) avisoAuth.textContent = "No se pudo iniciar sesión con Discord. Intenta de nuevo.";
-    params.delete("auth_error");
-    const newQuery = params.toString();
-    window.history.replaceState({}, "", `${window.location.pathname}${newQuery ? `?${newQuery}` : ""}`);
-  }
-
-  function mostrarAvisoEspacio() {
-    if (!userEspacioAviso) return;
-    userEspacioAviso.hidden = false;
-    clearTimeout(espacioTimer);
-    espacioTimer = setTimeout(() => {
-      userEspacioAviso.hidden = true;
-    }, 2500);
-  }
+  let cacheUsuariosAdmin = [];
 
   function getHeaders() {
-    const token = getStoredToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    return currentToken ? { Authorization: `Bearer ${currentToken}` } : {};
   }
 
   function actualizarAvatares() {
     const url = currentUser?.avatar_url || DEFAULT_AVATAR;
-    if (avatarPerfilBtn) {
-      avatarPerfilBtn.src = url;
-      avatarPerfilBtn.hidden = false;
+    if (avatarPerfilBtn) avatarPerfilBtn.src = url;
+    if (perfilAvatar) perfilAvatar.src = url;
+  }
+
+  function aplicarBadgeYProgreso(user) {
+    if (!user || !perfilBadge) return;
+    const role = user.effective_role || user.role || "common";
+    const purchases = Number(user.purchases || 0);
+
+    perfilBadge.className = "user-badge";
+    if (role === "admin") {
+      perfilBadge.textContent = "ADMIN";
+      perfilBadge.classList.add("badge-admin");
+    } else if (role === "vip") {
+      perfilBadge.textContent = "VIP";
+      perfilBadge.classList.add("badge-vip");
+    } else {
+      perfilBadge.textContent = "CLIENTE COMÚN";
+      perfilBadge.classList.add("badge-common");
     }
-    if (perfilAvatar) {
-      perfilAvatar.src = url;
-      perfilAvatar.hidden = false;
+
+    if (vipProgressBox) {
+      const mostrarBarra = role === "common";
+      vipProgressBox.hidden = !mostrarBarra;
+      if (mostrarBarra) {
+        const clamped = Math.min(3, purchases);
+        const pct = Math.round((clamped / 3) * 100);
+        if (vipProgressText) vipProgressText.textContent = `${clamped} / 3 compras`;
+        if (vipProgressFill) vipProgressFill.style.width = `${pct}%`;
+      }
+    }
+
+    if (btnAbrirAdmin) {
+      btnAbrirAdmin.hidden = user.role !== "admin";
     }
   }
 
   function notify() {
-    actualizarAvatares();
-    if (typeof onAuthChange === "function") {
-      onAuthChange({ user: currentUser, headers: getHeaders() });
+    if (textoPerfil) {
+      textoPerfil.textContent = currentUser ? `@${currentUser.username}` : "Iniciar sesión";
     }
-  }
-
-  function abrirModal() {
-    if (!modal) return;
-    modal.hidden = false;
+    actualizarAvatares();
     if (currentUser) {
-      if (vistaAuth) vistaAuth.hidden = true;
-      if (vistaPerfil) vistaPerfil.hidden = false;
-      if (perfilNombre) perfilNombre.textContent = `@${currentUser.username}`;
-      actualizarAvatares();
-      cargarHistorial();
-    } else {
-      if (vistaAuth) vistaAuth.hidden = false;
-      if (vistaPerfil) vistaPerfil.hidden = true;
+      aplicarBadgeYProgreso(currentUser);
+    }
+    if (typeof onAuthChange === "function") {
+      onAuthChange(currentUser, getHeaders());
     }
   }
 
   function cerrarModal() {
-    if (modal) modal.hidden = true;
+    if (modalAuth) modalAuth.hidden = true;
   }
 
-  function cambiarModo(nuevoModo) {
-    mode = nuevoModo;
+  function mostrarVistaPerfil() {
+    if (vistaAuth) vistaAuth.hidden = true;
+    if (vistaPerfil) vistaPerfil.hidden = false;
+    if (vistaAdmin) vistaAdmin.hidden = true;
+    if (perfilContenidoNormal) perfilContenidoNormal.hidden = false;
+    if (perfilNombre && currentUser) perfilNombre.textContent = `@${currentUser.username}`;
+    actualizarAvatares();
+    aplicarBadgeYProgreso(currentUser);
+    cargarHistorial();
+  }
+
+  function abrirModal() {
+    if (!modalAuth) return;
+    modalAuth.hidden = false;
+    if (currentUser) {
+      mostrarVistaPerfil();
+    } else {
+      if (vistaAuth) vistaAuth.hidden = false;
+      if (vistaPerfil) vistaPerfil.hidden = true;
+      if (avisoAuth) avisoAuth.textContent = "";
+    }
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode;
     const isReg = mode === "register";
     tabLogin?.classList.toggle("activa", !isReg);
     tabRegister?.classList.toggle("activa", isReg);
-    if (tituloAuth) tituloAuth.textContent = isReg ? "Crear cuenta" : "Iniciar sesión";
-    if (btnSubmit) btnSubmit.textContent = isReg ? "Registrarse" : "Entrar";
-    if (meterBox) meterBox.hidden = !isReg;
+    if (modalAuthTitulo) modalAuthTitulo.textContent = isReg ? "Crear cuenta" : "Iniciar sesión";
+    if (btnSubmitAuth) btnSubmitAuth.textContent = isReg ? "Registrarse" : "Entrar";
+    if (passMeterBox) passMeterBox.hidden = !isReg;
     if (avisoAuth) avisoAuth.textContent = "";
-    if (userEspacioAviso) userEspacioAviso.hidden = true;
-    actualizarMedidor();
+    actualizarMedidorPass();
   }
 
-  function actualizarMedidor() {
-    if (!meterFill || !reqList || !inputPass) return;
-    const v = inputPass.value || "";
+  function actualizarMedidorPass() {
+    if (!passMeterBox || mode !== "register") return;
+    const val = authPass?.value || "";
     const reqs = [
-      { ok: v.length >= 6, label: "Mínimo 6 caracteres" },
-      { ok: /[A-Z]/.test(v), label: "Al menos 1 mayúscula" },
-      { ok: /\d/.test(v), label: "Al menos 1 número" }
+      { ok: val.length >= 6, txt: "Mínimo 6 caracteres" },
+      { ok: /[A-Z]/.test(val), txt: "Al menos 1 mayúscula" },
+      { ok: /\d/.test(val), txt: "Al menos 1 número" }
     ];
-    const score = reqs.filter(r => r.ok).length;
-    meterFill.style.width = `${(score / reqs.length) * 100}%`;
-    meterFill.classList.toggle("completa", score === reqs.length);
-    reqList.innerHTML = reqs
-      .map(r => `<li class="${r.ok ? "ok" : ""}">${r.ok ? "✓" : "○"} ${r.label}</li>`)
-      .join("");
+    const score = reqs.filter((r) => r.ok).length;
+    if (passMeterFill) {
+      passMeterFill.style.width = `${(score / 3) * 100}%`;
+    }
+    if (passReqList) {
+      passReqList.innerHTML = reqs
+        .map((r) => `<li class="${r.ok ? "ok" : ""}">${r.ok ? "✓" : "•"} ${r.txt}</li>`)
+        .join("");
+    }
   }
-
-  inputUser?.addEventListener("keydown", (e) => {
-    if (e.key === " ") {
-      e.preventDefault();
-      mostrarAvisoEspacio();
-    }
-  });
-
-  inputUser?.addEventListener("input", () => {
-    const sinEspacios = inputUser.value.replace(/\s+/g, "");
-    if (inputUser.value !== sinEspacios) {
-      inputUser.value = sinEspacios;
-      mostrarAvisoEspacio();
-    }
-  });
-
-  btnDiscordAuth?.addEventListener("click", () => {
-    window.location.href = `${apiBase}/api/auth/discord`;
-  });
 
   async function cargarHistorial() {
-    if (!historialLista) return;
-    historialLista.innerHTML = "<p>Cargando compras...</p>";
+    if (!historialLista || !currentToken) return;
+    historialLista.innerHTML = `<p class="admin-empty">Cargando historial...</p>`;
     try {
-      const res = await fetch(`${apiBase}/api/my-subscriptions`, {
-        headers: getHeaders()
-      });
+      const res = await fetch(`${apiBase}/api/my-subscriptions`, { headers: getHeaders() });
       const data = await res.json().catch(() => ({}));
-      const items = Array.isArray(data.items) ? data.items : [];
-      historialActual = items;
-
-      if (!res.ok) {
-        historialLista.innerHTML = `<p>${escapeHtml(data.error || "No se pudo cargar el historial.")}</p>`;
-        return;
-      }
+      const items = data.items || [];
       if (!items.length) {
-        historialLista.innerHTML = "<p>Aún no tienes compras registradas.</p>";
+        historialLista.innerHTML = `<p class="admin-empty">Aún no tienes compras registradas.</p>`;
         return;
       }
-
-      historialLista.innerHTML = items.map((item, idx) => {
-        const plan = String(item.plan_code || "").toUpperCase();
-        const monto = `$${item.amount_usd} ${item.currency || "USD"}`;
-        const estado = escapeHtml(item.status || "—");
-        const metodo = escapeHtml(item.payment_provider || "—");
-        const vence = item.expires_at ? new Date(item.expires_at).toLocaleDateString("es-DO") : "Pendiente";
-        const maskedKey = item.key_prefix ? `${escapeHtml(item.key_prefix)}...` : "Pendiente";
-        const hasFullKey = Boolean(item.full_key);
-
-        return `
+      historialLista.innerHTML = items
+        .map(
+          (item) => `
           <div class="historial-item">
-            <strong>${escapeHtml(plan)} — ${escapeHtml(monto)}</strong>
-            <span>Estado: ${estado}</span>
-            <span>Método: ${metodo}</span>
-            <div class="historial-key-row">
-              <span>Key: <code class="key-valor" data-masked="${maskedKey}" data-full="${hasFullKey ? escapeHtml(item.full_key) : ""}">${maskedKey}</code></span>
-              ${hasFullKey ? `
-                <button type="button" class="btn-ojo-key" data-visible="false" aria-label="Mostrar key completa" title="Mostrar key completa">
-                  ${SVG_OJO_ABIERTO}
-                </button>
-              ` : ""}
+            <div>
+              <strong>${item.plan_code}</strong> · $${item.amount_usd} ${item.currency || "USD"}
+              <div class="historial-meta">Estado: ${item.status} · Key: ${item.key_prefix || "Pendiente"}</div>
             </div>
-            <span>Vence: ${escapeHtml(vence)}</span>
-            <div class="historial-export-row">
-              <button type="button" class="btn-export-comprobante" data-format="png" data-idx="${idx}">Descargar PNG</button>
-              <button type="button" class="btn-export-comprobante" data-format="pdf" data-idx="${idx}">Exportar PDF</button>
-            </div>
-          </div>
-        `;
-      }).join("");
+          </div>`
+        )
+        .join("");
     } catch {
-      historialLista.innerHTML = "<p>Error de conexión al cargar el historial.</p>";
+      historialLista.innerHTML = `<p class="admin-empty">No se pudo cargar el historial.</p>`;
     }
   }
 
-  historialLista?.addEventListener("click", (e) => {
-    const btnExport = e.target.closest(".btn-export-comprobante");
-    if (btnExport) {
-      const idx = Number(btnExport.dataset.idx);
-      const item = historialActual[idx];
-      if (!item) return;
-      const username = currentUser?.username || "usuario";
-      if (btnExport.dataset.format === "png") {
-        exportarComprobantePNG({ item, username });
-      } else {
-        exportarComprobantePDF({ item, username });
-      }
+  function renderListaAdmin(filtro = "") {
+    if (!adminUsersList) return;
+    const q = filtro.trim().toLowerCase();
+    const filtrados = cacheUsuariosAdmin.filter((u) =>
+      (u.username || "").toLowerCase().includes(q)
+    );
+
+    if (!filtrados.length) {
+      adminUsersList.innerHTML = `<span class="admin-empty">No se encontraron usuarios.</span>`;
       return;
     }
 
-    const btn = e.target.closest(".btn-ojo-key");
-    if (!btn) return;
-    const row = btn.closest(".historial-key-row");
-    const code = row?.querySelector(".key-valor");
-    if (!code) return;
+    adminUsersList.innerHTML = filtrados
+      .map(
+        (u) => `
+      <div class="admin-user-row">
+        <div class="admin-user-info">
+          <strong>@${u.username}</strong>
+          <span>${u.purchases} compra(s)</span>
+        </div>
+        <select class="admin-role-select" data-user-id="${u.id}">
+          <option value="common" ${u.role === "common" ? "selected" : ""}>CLIENTE COMÚN</option>
+          <option value="vip" ${u.role === "vip" ? "selected" : ""}>VIP</option>
+          <option value="admin" ${u.role === "admin" ? "selected" : ""}>ADMIN</option>
+        </select>
+      </div>`
+      )
+      .join("");
 
-    const fullKey = code.dataset.full || "";
-    const maskedKey = code.dataset.masked || "";
-    if (!fullKey) return;
+    adminUsersList.querySelectorAll(".admin-role-select").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const targetId = sel.dataset.userId;
+        const newRole = sel.value;
+        sel.disabled = true;
+        try {
+          const res = await fetch(`${ADMIN_USERS_API}/${targetId}/role`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", ...getHeaders() },
+            body: JSON.stringify({ role: newRole })
+          });
+          if (!res.ok) throw new Error("error");
+          const item = cacheUsuariosAdmin.find((x) => x.id === targetId);
+          if (item) item.role = newRole;
+          if (currentUser && currentUser.id === targetId) {
+            currentUser.role = newRole;
+            currentUser.effective_role =
+              newRole === "common" && Number(currentUser.purchases || 0) >= 3
+                ? "vip"
+                : newRole;
+            aplicarBadgeYProgreso(currentUser);
+          }
+        } catch {
+          alert("No se pudo actualizar el rol.");
+        } finally {
+          sel.disabled = false;
+        }
+      });
+    });
+  }
 
-    const isVisible = btn.dataset.visible === "true";
-    const nextVisible = !isVisible;
-    btn.dataset.visible = String(nextVisible);
-    code.textContent = nextVisible ? fullKey : maskedKey;
-    btn.innerHTML = nextVisible ? SVG_OJO_CERRADO : SVG_OJO_ABIERTO;
-    btn.setAttribute("aria-label", nextVisible ? "Ocultar key" : "Mostrar key completa");
-    btn.title = nextVisible ? "Ocultar key" : "Mostrar key completa";
+  btnAbrirAdmin?.addEventListener("click", async () => {
+    if (!vistaAdmin || !perfilContenidoNormal || !adminUsersList) return;
+    perfilContenidoNormal.hidden = true;
+    btnAbrirAdmin.hidden = true;
+    vistaAdmin.hidden = false;
+    adminUsersList.innerHTML = `<span class="admin-empty">Cargando usuarios...</span>`;
+
+    try {
+      const res = await fetch(ADMIN_USERS_API, { headers: getHeaders() });
+      const data = await res.json().catch(() => ({}));
+      cacheUsuariosAdmin = data.users || [];
+      renderListaAdmin(adminSearch?.value || "");
+    } catch {
+      adminUsersList.innerHTML = `<span class="admin-empty">Error al cargar usuarios.</span>`;
+    }
   });
 
-  async function verificarSesion() {
-    const token = getStoredToken();
-    if (!token) {
-      currentUser = null;
-      if (textoPerfil) textoPerfil.textContent = "Iniciar sesión";
+  btnVolverPerfil?.addEventListener("click", () => {
+    if (vistaAdmin) vistaAdmin.hidden = true;
+    if (perfilContenidoNormal) perfilContenidoNormal.hidden = false;
+    if (btnAbrirAdmin && currentUser?.role === "admin") btnAbrirAdmin.hidden = false;
+  });
+
+  adminSearch?.addEventListener("input", () => renderListaAdmin(adminSearch.value));
+
+  btnAbrirPerfil?.addEventListener("click", abrirModal);
+  btnCerrar?.addEventListener("click", cerrarModal);
+  btnLogoCerrar?.addEventListener("click", cerrarModal);
+  modalAuth?.addEventListener("click", (e) => {
+    if (e.target === modalAuth) cerrarModal();
+  });
+
+  tabLogin?.addEventListener("click", () => setMode("login"));
+  tabRegister?.addEventListener("click", () => setMode("register"));
+  authPass?.addEventListener("input", actualizarMedidorPass);
+
+  togglePass?.addEventListener("click", () => {
+    if (!authPass) return;
+    const isPass = authPass.type === "password";
+    authPass.type = isPass ? "text" : "password";
+    togglePass.setAttribute("aria-pressed", String(isPass));
+  });
+
+  formAuth?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!avisoAuth) return;
+    avisoAuth.textContent = "Procesando...";
+    const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+    try {
+      const res = await fetch(`${apiBase}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: authUser?.value.trim(),
+          password: authPass?.value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Error de autenticación.");
+      currentToken = data.token;
+      currentUser = data.user;
+      localStorage.setItem(TOKEN_KEY, currentToken);
+      notify();
+      mostrarVistaPerfil();
+    } catch (err) {
+      avisoAuth.textContent = err.message || "No se pudo conectar.";
+    }
+  });
+
+  btnLogout?.addEventListener("click", async () => {
+    try {
+      await fetch(`${apiBase}/api/auth/logout`, { method: "POST", headers: getHeaders() });
+    } catch {}
+    currentToken = "";
+    currentUser = null;
+    localStorage.removeItem(TOKEN_KEY);
+    notify();
+    cerrarModal();
+  });
+
+  async function restaurarSesion() {
+    if (!currentToken) {
       notify();
       return;
     }
     try {
       const res = await fetch(`${apiBase}/api/auth/me`, { headers: getHeaders() });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data.user) {
-        currentUser = data.user;
-        if (textoPerfil) textoPerfil.textContent = `@${currentUser.username}`;
-      } else if (res.status === 401 || res.status === 403) {
-        setStoredToken("");
+      if (!res.ok || !data.user) {
+        currentToken = "";
         currentUser = null;
-        if (textoPerfil) textoPerfil.textContent = "Iniciar sesión";
+        localStorage.removeItem(TOKEN_KEY);
+      } else {
+        currentUser = data.user;
       }
     } catch {
       currentUser = null;
@@ -323,83 +353,20 @@ export function initAuthUI({ apiBase, onAuthChange } = {}) {
     notify();
   }
 
-  btnAbrir?.addEventListener("click", abrirModal);
-  btnCerrar?.addEventListener("click", cerrarModal);
-  btnLogoCerrar?.addEventListener("click", cerrarModal);
-  modal?.addEventListener("click", (e) => {
-    if (e.target === modal) cerrarModal();
+  // Inicio de sesión con Discord
+  document.getElementById("btn-discord-auth")?.addEventListener("click", () => {
+    window.location.href = `${apiBase}/api/auth/discord`;
   });
+  const params = new URLSearchParams(window.location.search);
+  const tokenDiscord = params.get("auth_token");
+  if (tokenDiscord) {
+    currentToken = tokenDiscord;
+    localStorage.setItem(TOKEN_KEY, currentToken);
+    params.delete("auth_token");
+    const q = params.toString();
+    history.replaceState(null, "", window.location.pathname + (q ? `?${q}` : ""));
+  }
 
-  tabLogin?.addEventListener("click", () => cambiarModo("login"));
-  tabRegister?.addEventListener("click", () => cambiarModo("register"));
-  inputPass?.addEventListener("input", actualizarMedidor);
-
-  togglePass?.addEventListener("click", () => {
-    if (!inputPass || !iconoOjo) return;
-    const mostrar = inputPass.type === "password";
-    inputPass.type = mostrar ? "text" : "password";
-    togglePass.setAttribute("aria-pressed", String(mostrar));
-    togglePass.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
-    togglePass.title = mostrar ? "Ocultar contraseña" : "Mostrar contraseña";
-    iconoOjo.innerHTML = mostrar
-      ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`
-      : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
-  });
-
-  formAuth?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const username = inputUser?.value.trim() || "";
-    const password = inputPass?.value || "";
-
-    if (/\s/.test(username)) {
-      mostrarAvisoEspacio();
-      return;
-    }
-
-    const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
-
-    if (avisoAuth) avisoAuth.textContent = "Procesando...";
-    try {
-      const res = await fetch(`${apiBase}${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (avisoAuth) avisoAuth.textContent = data.error || "No se pudo autenticar.";
-        return;
-      }
-      setStoredToken(data.token || "");
-      currentUser = data.user || null;
-      if (textoPerfil && currentUser) textoPerfil.textContent = `@${currentUser.username}`;
-      if (avisoAuth) avisoAuth.textContent = "";
-      notify();
-      abrirModal();
-    } catch {
-      if (avisoAuth) avisoAuth.textContent = "Error de conexión con el servidor.";
-    }
-  });
-
-  btnLogout?.addEventListener("click", async () => {
-    try {
-      await fetch(`${apiBase}/api/auth/logout`, {
-        method: "POST",
-        headers: getHeaders()
-      });
-    } catch {}
-    setStoredToken("");
-    currentUser = null;
-    historialActual = [];
-    if (textoPerfil) textoPerfil.textContent = "Iniciar sesión";
-    actualizarAvatares();
-    notify();
-    cambiarModo("login");
-    if (vistaPerfil) vistaPerfil.hidden = true;
-    if (vistaAuth) vistaAuth.hidden = false;
-  });
-
-  actualizarAvatares();
-  verificarSesion();
-  return { getHeaders, verificarSesion };
+  restaurarSesion();
+  return { getHeaders, getUser: () => currentUser, openLogin: abrirModal };
 }

@@ -1285,3 +1285,22 @@ html[data-theme="light"] .zelle-fields-pro input {
   transform: scale(1.03);
   filter: brightness(1.05);
 }
+
+Estilos admin
+ · CSS
+/* Pegar al final de styles.css */
+.perfil-header-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.user-badge{padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700}
+.badge-common{background:#555;color:#fff}
+.badge-vip{background:#f5c542;color:#111}
+.badge-admin{background:#d64545;color:#fff}
+.vip-progress-box{margin:12px 0}
+.vip-progress-top{display:flex;justify-content:space-between;font-size:.85rem}
+.vip-progress-bar{height:8px;border-radius:99px;background:rgba(128,128,128,.3);overflow:hidden}
+.vip-progress-fill{height:100%;background:#f5c542}
+.btn-admin-toggle,.admin-search{width:100%;margin:8px 0;padding:10px;border-radius:8px;font:inherit}
+.admin-top,.admin-user-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
+.admin-user-info{display:flex;flex-direction:column;text-align:left}
+.admin-users-list{max-height:260px;overflow-y:auto}
+.vip-progress-box[hidden],.btn-admin-toggle[hidden],.vista-admin[hidden]{display:none}
+ 
