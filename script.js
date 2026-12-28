@@ -1,7 +1,10 @@
 import { initAuthUI } from "./auth-ui.js";
 
 const DISCORD = "https://discord.gg/ux8vZk8SnV";
-const API_BASE = "http://localhost:3000";
+const API_BASE =
+  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? "http://localhost:3000"
+    : "https://cdr-comunity-api.onrender.com";
 const ZELLE_REQUEST_ENDPOINT = `${API_BASE}/api/payments/zelle/request`;
 const PAYPAL_CREATE_ENDPOINT = `${API_BASE}/api/payments/paypal/create-order`;
 const PAYPAL_CAPTURE_ENDPOINT = `${API_BASE}/api/payments/paypal/capture-order`;
