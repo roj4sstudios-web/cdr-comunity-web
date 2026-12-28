@@ -13,11 +13,11 @@ const PAYPAL_BASE =
     : "https://api-m.sandbox.paypal.com";
 
 export function calcularPlan(planCode, monthsQty = 1) {
-  if (planCode === "weekly") return { months: 0, days: 7, amountUsd: 5 };
-  if (planCode === "quarterly") return { months: 3, days: 90, amountUsd: 20 };
+  if (planCode === "weekly") return { months: 0, days: 7, amountUsd: 3 };
+  if (planCode === "quarterly") return { months: 3, days: 90, amountUsd: 10 };
   if (planCode === "monthly") {
     const months = Math.max(1, Math.min(24, Number(monthsQty) || 1));
-    return { months, days: months * 30, amountUsd: months * 10 };
+    return { months, days: months * 30, amountUsd: months * 5 };
   }
   throw new Error("Plan inválido.");
 }

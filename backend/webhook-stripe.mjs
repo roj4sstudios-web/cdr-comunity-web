@@ -8,10 +8,10 @@ const supabase = createClient(
 );
 
 export function calcularPrecioPlan(planCode, monthsQty = 1) {
-  if (planCode === "weekly") return { months: 0, days: 7, amountUsd: 5 };
-  if (planCode === "quarterly") return { months: 3, days: 90, amountUsd: 20 };
+  if (planCode === "weekly") return { months: 0, days: 7, amountUsd: 3 };
+  if (planCode === "quarterly") return { months: 3, days: 90, amountUsd: 10 };
   const meses = Math.max(1, Math.min(24, Number(monthsQty) || 1));
-  return { months: meses, days: meses * 30, amountUsd: meses * 10 };
+  return { months: meses, days: meses * 30, amountUsd: meses * 5 };
 }
 
 export function generarKeySegura() {

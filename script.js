@@ -258,13 +258,13 @@ function mostrarBotonPostCheckout(textoHtml, mensajeWhatsApp, textoBoton = "Envi
 }
 
 function obtenerTotalVenta() {
-  if (planSeleccionado === "weekly") return 5;
-  if (planSeleccionado === "quarterly") return 20;
-  return mesesBot * 10;
+  if (planSeleccionado === "weekly") return 3;
+  if (planSeleccionado === "quarterly") return 10;
+  return mesesBot * 5;
 }
 
 function actualizarUIPlanes() {
-  if (precioMensual) precioMensual.textContent = `$${mesesBot * 10}`;
+  if (precioMensual) precioMensual.textContent = `$${mesesBot * 5}`;
   if (cantMeses) cantMeses.textContent = mesesBot === 1 ? "1 mes" : `${mesesBot} meses`;
   planCards.forEach(card => {
     card.classList.toggle("plan-activo", card.dataset.plan === planSeleccionado);

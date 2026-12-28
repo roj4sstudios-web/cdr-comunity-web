@@ -7,11 +7,11 @@ const supabase = createClient(
 );
 
 function calcularPlan(planCode, monthsQty) {
-  if (planCode === "weekly") return { months: 0, amountUsd: 5, days: 7 };
-  if (planCode === "quarterly") return { months: 3, amountUsd: 20, days: 90 };
+  if (planCode === "weekly") return { months: 0, amountUsd: 3, days: 7 };
+  if (planCode === "quarterly") return { months: 3, amountUsd: 10, days: 90 };
   if (planCode === "monthly") {
     const months = Math.max(1, Math.min(24, Number(monthsQty) || 1));
-    return { months, amountUsd: months * 10, days: months * 30 };
+    return { months, amountUsd: months * 5, days: months * 30 };
   }
   throw new Error("Plan inválido.");
 }

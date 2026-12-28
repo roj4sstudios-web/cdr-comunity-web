@@ -33,9 +33,9 @@ const app = express();
 const oauthStates = new Map();
 
 const PRECIOS_PLAN_USD = {
-  weekly: 5,
-  quarterly: 20,
-  monthly_unit: 10
+  weekly: 3,
+  quarterly: 10,
+  monthly_unit: 5
 };
 
 function calcularPrecioServidor(planCode, monthsQtyRaw) {

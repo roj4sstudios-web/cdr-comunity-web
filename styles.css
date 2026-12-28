@@ -1757,13 +1757,19 @@ html[data-theme="light"] .zelle-fields-pro input {
 }
 
 .banner-msg {
-  margin: 6px 0 0;
-  font-size: 0.76rem;
+  margin: 8px 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font: 600 0.85rem/1.35 Barlow, system-ui, sans-serif;
+  text-align: center;
   color: var(--muted);
 }
 
 .banner-msg.is-error {
-  color: #ff6b6b;
+  background: #b91c1c;
+  border-color: #ef4444;
+  color: #fff;
 }
 
 .perfil-header-discord {
