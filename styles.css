@@ -1286,25 +1286,7 @@ html[data-theme="light"] .zelle-fields-pro input {
   filter: brightness(1.05);
 }
 
-Estilos admin
- · CSS
-/* Pegar al final de styles.css */
-.perfil-header-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.user-badge{padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700}
-.badge-common{background:#555;color:#fff}
-.badge-vip{background:#f5c542;color:#111}
-.badge-admin{background:#d64545;color:#fff}
-.vip-progress-box{margin:12px 0}
-.vip-progress-top{display:flex;justify-content:space-between;font-size:.85rem}
-.vip-progress-bar{height:8px;border-radius:99px;background:rgba(128,128,128,.3);overflow:hidden}
-.vip-progress-fill{height:100%;background:#f5c542}
-.btn-admin-toggle,.admin-search{width:100%;margin:8px 0;padding:10px;border-radius:8px;font:inherit}
-.admin-top,.admin-user-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
-.admin-user-info{display:flex;flex-direction:column;text-align:left}
-.admin-users-list{max-height:260px;overflow-y:auto}
-.vip-progress-box[hidden],.btn-admin-toggle[hidden],.vista-admin[hidden]{display:none}
- 
-/* Etiquetas de usuario */
+/* === Etiquetas de usuario === */
 .perfil-meta {
   display: flex;
   flex-direction: column;
@@ -1355,6 +1337,14 @@ Estilos admin
   background: rgba(255, 255, 255, 0.03);
 }
 
+.vip-progress-box[hidden],
+.btn-admin-toggle[hidden],
+.vista-admin[hidden],
+.admin-panel[hidden],
+.admin-msg[hidden] {
+  display: none;
+}
+
 .vip-progress-top {
   display: flex;
   justify-content: space-between;
@@ -1378,7 +1368,7 @@ Estilos admin
   transition: width 0.35s ease;
 }
 
-/* Dashboard Admin */
+/* === Dashboard Admin === */
 .btn-admin-toggle {
   margin-top: 10px;
   width: 100%;
@@ -1659,31 +1649,226 @@ Estilos admin
   color: var(--muted);
 }
 
-Estilos admin
- · CSS
-/* Pegar al final de styles.css */
-.perfil-header-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.user-badge{padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700}
-.badge-common{background:#555;color:#fff}
-.badge-vip{background:#f5c542;color:#111}
-.badge-admin{background:#d64545;color:#fff}
-.vip-progress-box{margin:12px 0}
-.vip-progress-top{display:flex;justify-content:space-between;font-size:.85rem}
-.vip-progress-bar{height:8px;border-radius:99px;background:rgba(128,128,128,.3);overflow:hidden}
-.vip-progress-fill{height:100%;background:#f5c542}
-.btn-admin-toggle,.admin-search{width:100%;margin:8px 0;padding:10px;border-radius:8px;font:inherit}
-.admin-top,.admin-user-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
-.admin-user-info{display:flex;flex-direction:column;text-align:left}
-.admin-users-list{max-height:260px;overflow-y:auto}
-.vip-progress-box[hidden],.btn-admin-toggle[hidden],.vista-admin[hidden]{display:none}
-.admin-tabs,.admin-add-form,.admin-user-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.admin-tab,.btn-admin-add,.btn-admin-del,.admin-add-form input,.admin-add-form select{padding:8px 10px;border-radius:8px;font:inherit}
-.admin-tab.activa{background:#f5c542;color:#111}
-.visits-chart{display:flex;gap:6px;height:150px;margin:12px 0}
-.visit-col{flex:1;display:flex;flex-direction:column;align-items:center;font-size:.75rem}
-.visit-bar-track{flex:1;width:100%;display:flex;align-items:flex-end;background:rgba(128,128,128,.2);border-radius:6px}
-.visit-bar-fill{width:100%;background:#f5c542;border-radius:6px}
-.visits-recent-list{max-height:180px;overflow-y:auto}
-.visit-row{display:flex;justify-content:space-between;padding:4px 0}
-.admin-panel[hidden],.admin-msg[hidden]{display:none}
- 
+/* === Banner de perfil estilo Discord === */
+.perfil-banner-wrap {
+  position: relative;
+  margin: -18px -18px 0 -18px;
+  border-radius: 16px 16px 0 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.perfil-banner {
+  width: 100%;
+  height: 112px;
+  background: linear-gradient(135deg, #1e1528 0%, #121218 55%, #2a141e 100%);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: background-image 0.25s ease;
+}
+
+.perfil-banner-actions {
+  position: absolute;
+  top: 10px;
+  right: 46px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-banner-upload,
+.btn-banner-confirm,
+.btn-banner-cancel {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font: 700 0.7rem/1 Barlow, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  border: 1px solid transparent;
+  backdrop-filter: blur(4px);
+  transition: transform 0.15s ease, filter 0.15s ease, background-color 0.2s ease;
+}
+
+.btn-banner-upload {
+  background: rgba(0, 0, 0, 0.65);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-weight: 600;
+}
+
+.btn-banner-upload:hover {
+  background: rgba(0, 0, 0, 0.85);
+  transform: translateY(-1px);
+}
+
+.btn-banner-confirm {
+  background: #22c55e;
+  color: #052e16;
+}
+
+.btn-banner-confirm:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-banner-confirm:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.btn-banner-cancel {
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.btn-banner-cancel:hover {
+  background: rgba(239, 68, 68, 0.85);
+  border-color: #ef4444;
+}
+
+.btn-banner-remove {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 0.9rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.btn-banner-remove:hover {
+  background: #ef4444;
+  border-color: #ef4444;
+}
+
+.btn-banner-confirm[hidden],
+.btn-banner-cancel[hidden],
+.btn-banner-upload[hidden],
+.btn-banner-remove[hidden] {
+  display: none;
+}
+
+.banner-msg {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.banner-msg.is-error {
+  color: #ff6b6b;
+}
+
+.perfil-header-discord {
+  margin-top: -28px;
+  position: relative;
+  z-index: 2;
+  align-items: flex-end;
+  padding-bottom: 4px;
+}
+
+.perfil-header-discord .perfil-avatar {
+  width: 68px;
+  height: 68px;
+  border: 3px solid var(--card);
+  background: var(--bg);
+}
+
+/* === Ajustes de cuenta local (solo usuarios sin Discord) === */
+.account-settings-box {
+  margin: 10px 0 12px;
+}
+
+.account-settings-box[hidden],
+.account-settings-panel[hidden],
+.settings-msg[hidden] {
+  display: none;
+}
+
+.btn-settings-toggle {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--fg);
+  font: 600 0.8rem Barlow, system-ui, sans-serif;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-settings-toggle:hover {
+  border-color: var(--fg);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.account-settings-panel {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-form label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.settings-row {
+  display: flex;
+  gap: 6px;
+}
+
+.settings-form input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font: 500 0.82rem Barlow, system-ui, sans-serif;
+}
+
+.btn-settings-save {
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid #22c55e;
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  font: 700 0.78rem Barlow, system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-settings-save:hover {
+  background: rgba(34, 197, 94, 0.26);
+}
+
+.settings-msg {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #4ade80;
+  text-align: center;
+}
+
+.settings-msg.is-error {
+  color: #ff6b6b;
+}

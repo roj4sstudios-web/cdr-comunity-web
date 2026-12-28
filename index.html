@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="google-site-verification" content="c5919913f60b6842">
   <title>CDR Comunity</title>
   <meta name="description" content="Entra al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
 
@@ -25,7 +26,6 @@
 
   <link rel="icon" type="image/png" id="favicon" href="media/favicon_blanco.png?v=3">
   <script>
-    // Icono blanco en tema oscuro y negro en tema claro (según el sistema)
     const temaOscuro = window.matchMedia('(prefers-color-scheme: dark)');
     const ponerFavicon = () => {
       document.getElementById('favicon').href =
@@ -98,7 +98,7 @@
           <div class="card-head">
             <span class="etiqueta-sm">WHATSAPP BOT</span>
             <h3 id="botr-titulo">Bot R — WhatsApp</h3>
-            <p>Bot modular en Node.js (ESM), Baileys y Supabase. Prefijo: <code>.</code> (punto). Ideal para grupos; algunos comandos responden en privado.</p>
+            <p>Bot modular en Node.js (ESM), Baileys y Base de Datos. Prefijo: <code>.</code> (punto). Ideal para grupos; algunos comandos responden en privado.</p>
           </div>
 
           <div class="tabs" role="tablist" aria-label="Categorías de Bot R">
@@ -384,7 +384,21 @@
       </div>
 
       <div id="vista-perfil" hidden>
-        <div class="perfil-header">
+        <div class="perfil-banner-wrap">
+          <div class="perfil-banner" id="perfil-banner"></div>
+          <div class="perfil-banner-actions">
+            <label class="btn-banner-upload" id="lbl-cambiar-banner" title="Cambiar fondo de perfil">
+              <input type="file" id="input-banner-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              <span>Cambiar fondo</span>
+            </label>
+            <button type="button" id="btn-guardar-banner" class="btn-banner-confirm" hidden>Guardar fondo</button>
+            <button type="button" id="btn-cancelar-banner" class="btn-banner-cancel" hidden>Cancelar</button>
+            <button type="button" id="btn-quitar-banner" class="btn-banner-remove" hidden title="Quitar fondo">×</button>
+          </div>
+        </div>
+        <p id="banner-msg" class="banner-msg" hidden></p>
+
+        <div class="perfil-header perfil-header-discord">
           <img id="perfil-avatar" class="perfil-avatar" src="media/silueta_mejorada.png" alt="Foto de perfil">
           <div class="perfil-meta">
             <span class="etiqueta-sm">MI PERFIL</span>
@@ -410,6 +424,31 @@
         </button>
 
         <div id="perfil-contenido-normal">
+          <div id="account-settings-box" class="account-settings-box" hidden>
+            <button type="button" id="btn-toggle-settings" class="btn-settings-toggle">
+              Ajustes de cuenta (usuario y clave)
+            </button>
+
+            <div id="account-settings-panel" class="account-settings-panel" hidden>
+              <form id="form-change-username" class="settings-form">
+                <label for="new-username-input">Nuevo usuario</label>
+                <div class="settings-row">
+                  <input type="text" id="new-username-input" placeholder="sin espacios (3-24)" minlength="3" maxlength="24" required>
+                  <button type="submit" class="btn-settings-save">Guardar</button>
+                </div>
+              </form>
+
+              <form id="form-change-password" class="settings-form">
+                <label for="current-pass-input">Cambiar contraseña</label>
+                <input type="password" id="current-pass-input" placeholder="Contraseña actual" required>
+                <input type="password" id="new-pass-input" placeholder="Nueva (6+, 1 mayús., 1 núm.)" minlength="6" required>
+                <button type="submit" class="btn-settings-save">Actualizar clave</button>
+              </form>
+
+              <p id="settings-msg" class="settings-msg" hidden></p>
+            </div>
+          </div>
+
           <p>Historial de compras y licencias de Bot R.</p>
           <div id="historial-lista" class="historial-lista"></div>
         </div>

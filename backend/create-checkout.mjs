@@ -6,6 +6,10 @@ import {
   loginUsuario,
   loginORegistrarConDiscord,
   obtenerUsuarioPorToken,
+  actualizarBannerUsuario,
+  subirBannerASupabase,
+  actualizarUsernameLocal,
+  actualizarPasswordLocal,
   cerrarSesion,
   obtenerHistorialUsuario,
   obtenerSuscripcionDeUsuario,
@@ -28,7 +32,6 @@ import {
 const app = express();
 const oauthStates = new Map();
 
-// Fuente única de verdad de precios en el servidor (nunca confiar en el cliente)
 const PRECIOS_PLAN_USD = {
   weekly: 5,
   quarterly: 20,
@@ -101,10 +104,8 @@ app.use(
   })
 );
 
-// Parser JSON
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "15mb" }));
 
-// Health check
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
@@ -212,7 +213,104 @@ app.get("/api/auth/me", async (req, res) => {
   return res.json({ user });
 });
 
-// ---- HISTORIAL PRIVADO POR USUARIO (sin IDOR) ----
+// ---- FONDOS DE PERFIL ----
+app.post("/api/profile/banner", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+
+    const { dataUrl } = req.body || {};
+    if (!dataUrl || typeof dataUrl !== "string") {
+      return res.status(400).json({ error: "No se recibió ninguna imagen." });
+    }
+
+    const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/i);
+    if (!match) {
+      return res.status(400).json({ error: "Formato no permitido. Usa PNG, JPG, WEBP o GIF." });
+    }
+
+    const mimeType = match[1].toLowerCase();
+    const isGif = mimeType === "image/gif";
+    const isVipOrAdmin = user.effective_role === "vip" || user.role === "admin";
+
+    if (isGif && !isVipOrAdmin) {
+      return res.status(403).json({
+        error: "Solo los usuarios VIP pueden subir fondos animados (.gif)."
+      });
+    }
+
+    const buffer = Buffer.from(match[2], "base64");
+    const maxBytes = isGif ? 5 * 1024 * 1024 : 3 * 1024 * 1024;
+    if (buffer.length > maxBytes) {
+      return res.status(400).json({
+        error: isGif ? "El GIF no puede superar los 5 MB." : "La imagen no puede superar los 3 MB."
+      });
+    }
+
+    const extMap = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+    const publicUrl = await subirBannerASupabase({
+      userId: user.id,
+      buffer,
+      mimeType,
+      ext: extMap[mimeType]
+    });
+
+    const updatedUser = await actualizarBannerUsuario(user.id, publicUrl);
+    return res.json({ ok: true, banner_url: publicUrl, user: updatedUser });
+  } catch (err) {
+    console.error("Error subiendo banner:", err);
+    return res.status(500).json({ error: err?.message || "No se pudo subir el fondo." });
+  }
+});
+
+app.delete("/api/profile/banner", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+
+    const updatedUser = await actualizarBannerUsuario(user.id, null);
+    return res.json({ ok: true, banner_url: null, user: updatedUser });
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || "No se pudo quitar el fondo." });
+  }
+});
+
+// ---- AJUSTES DE CUENTA LOCAL (solo usuarios SIN Discord) ----
+app.patch("/api/profile/username", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+    if (user.discord_id) {
+      return res.status(403).json({
+        error: "Las cuentas de Discord no pueden cambiar su usuario aquí."
+      });
+    }
+    const { username } = req.body || {};
+    const updatedUser = await actualizarUsernameLocal(user.id, username);
+    return res.json({ ok: true, user: updatedUser });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo cambiar el usuario." });
+  }
+});
+
+app.patch("/api/profile/password", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+    if (user.discord_id) {
+      return res.status(403).json({
+        error: "Las cuentas de Discord no usan contraseña local."
+      });
+    }
+    const { current_password, new_password } = req.body || {};
+    await actualizarPasswordLocal(user.id, current_password, new_password);
+    return res.json({ ok: true, message: "Contraseña actualizada." });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo cambiar la contraseña." });
+  }
+});
+
+// ---- HISTORIAL PRIVADO POR USUARIO ----
 app.get("/api/my-subscriptions", async (req, res) => {
   const user = await obtenerUsuarioPorToken(leerBearer(req));
   if (!user) return res.status(401).json({ error: "Inicia sesión para ver tu historial." });
@@ -232,12 +330,12 @@ app.get("/api/my-subscriptions/:id", async (req, res) => {
     const item = await obtenerSuscripcionDeUsuario(req.params.id, user.id);
     if (!item) return res.status(404).json({ error: "Suscripción no encontrada." });
     return res.json({ item });
-  } catch (err) {
+  } catch {
     return res.status(400).json({ error: "ID inválido." });
   }
 });
 
-// ---- PAYPAL (precios validados en el servidor) ----
+// ---- PAYPAL ----
 app.post("/api/payments/paypal/create-order", async (req, res) => {
   try {
     const { plan_code, months_qty, legal_accepted } = req.body || {};
@@ -277,7 +375,7 @@ app.post("/api/payments/paypal/capture-order", async (req, res) => {
   }
 });
 
-// ---- ZELLE (precios validados en el servidor, solo pending_review) ----
+// ---- ZELLE ----
 app.post("/api/payments/zelle/request", async (req, res) => {
   try {
     const { plan_code, months_qty, legal_accepted, sender_name, reference } = req.body || {};
@@ -311,7 +409,7 @@ app.post("/api/payments/zelle/request", async (req, res) => {
   }
 });
 
-// ---- ADMIN (comparación timingSafeEqual de x-admin-key) ----
+// ---- ADMIN ----
 app.post("/api/admin/payments/zelle/:id/approve", async (req, res) => {
   if (!esAdminValido(req)) {
     return res.status(403).json({ error: "No autorizado." });
@@ -327,7 +425,6 @@ app.post("/api/admin/payments/zelle/:id/approve", async (req, res) => {
   }
 });
 
-// ---- PANEL DE ADMINISTRADOR ----
 async function requerirAdmin(req, res) {
   const user = await obtenerUsuarioPorToken(leerBearer(req));
   if (!user || user.role !== "admin") {
@@ -413,5 +510,5 @@ app.get("/api/admin/visits", async (req, res) => {
 
 const port = Number(process.env.PORT || 3000);
 app.listen(port, () => {
-  console.log(`Backend seguro (Auth + Discord + Zelle + PayPal) activo en http://localhost:${port}`);
+  console.log(`Backend seguro activo en http://localhost:${port}`);
 });

@@ -1,4 +1,4 @@
-import crypto from "node:crypto";
+﻿import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { descifrarKey } from "./crypto-key.mjs";
 
@@ -70,6 +70,7 @@ function enriquecerUsuario(user, purchases = 0) {
     username: user.username,
     discord_id: user.discord_id || null,
     avatar_url: user.avatar_url || null,
+    banner_url: user.banner_url || null,
     role,
     purchases,
     effective_role
@@ -93,7 +94,7 @@ export async function registrarUsuario(username, password) {
   const { data: user, error } = await supabase
     .from("bot_users")
     .insert({ username: userClean, password_hash: passwordHash, role: "common" })
-    .select("id, username, discord_id, avatar_url, role, created_at")
+    .select("id, username, discord_id, avatar_url, banner_url, role, created_at")
     .single();
 
   if (error) {
@@ -109,7 +110,7 @@ export async function loginUsuario(username, password) {
   const userClean = normalizeUsername(username);
   const { data: user, error } = await supabase
     .from("bot_users")
-    .select("id, username, password_hash, discord_id, avatar_url, role")
+    .select("id, username, password_hash, discord_id, avatar_url, banner_url, role")
     .eq("username", userClean)
     .maybeSingle();
 
@@ -128,7 +129,7 @@ export async function loginUsuario(username, password) {
 export async function loginORegistrarConDiscord({ discordId, discordUsername, avatarUrl }) {
   const { data: existing, error: findErr } = await supabase
     .from("bot_users")
-    .select("id, username, discord_id, avatar_url, role")
+    .select("id, username, discord_id, avatar_url, banner_url, role")
     .eq("discord_id", discordId)
     .maybeSingle();
 
@@ -142,7 +143,7 @@ export async function loginORegistrarConDiscord({ discordId, discordUsername, av
         avatar_url: avatarUrl
       })
       .eq("id", existing.id)
-      .select("id, username, discord_id, avatar_url, role")
+      .select("id, username, discord_id, avatar_url, banner_url, role")
       .single();
 
     if (updErr) throw updErr;
@@ -174,7 +175,7 @@ export async function loginORegistrarConDiscord({ discordId, discordUsername, av
       avatar_url: avatarUrl,
       role: "common"
     })
-    .select("id, username, discord_id, avatar_url, role")
+    .select("id, username, discord_id, avatar_url, banner_url, role")
     .single();
 
   if (insErr) throw insErr;
@@ -200,7 +201,7 @@ export async function obtenerUsuarioPorToken(token) {
 
   const { data: user } = await supabase
     .from("bot_users")
-    .select("id, username, discord_id, avatar_url, role")
+    .select("id, username, discord_id, avatar_url, banner_url, role")
     .eq("id", session.user_id)
     .maybeSingle();
 
@@ -212,6 +213,108 @@ export async function obtenerUsuarioPorToken(token) {
 export async function cerrarSesion(token) {
   if (!token) return;
   await supabase.from("bot_sessions").delete().eq("token_hash", hashToken(token));
+}
+
+export async function actualizarBannerUsuario(userId, bannerUrl) {
+  const { data, error } = await supabase
+    .from("bot_users")
+    .update({ banner_url: bannerUrl || null })
+    .eq("id", userId)
+    .select("id, username, discord_id, avatar_url, banner_url, role")
+    .single();
+
+  if (error) throw new Error(error.message);
+  const purchases = await calcularProgresoVIP(userId);
+  return enriquecerUsuario(data, purchases);
+}
+
+export async function subirBannerASupabase({ userId, buffer, mimeType, ext }) {
+  const filePath = `${userId}/${Date.now()}.${ext}`;
+  const { error: uploadErr } = await supabase.storage
+    .from("profile-banners")
+    .upload(filePath, buffer, {
+      contentType: mimeType,
+      upsert: true
+    });
+
+  if (uploadErr) throw new Error(uploadErr.message);
+
+  const { data } = supabase.storage
+    .from("profile-banners")
+    .getPublicUrl(filePath);
+
+  return data.publicUrl;
+}
+
+export async function actualizarUsernameLocal(userId, nuevoUsernameRaw) {
+  const { data: user, error: findErr } = await supabase
+    .from("bot_users")
+    .select("id, username, discord_id, role")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (findErr || !user) throw new Error("Usuario no encontrado.");
+  if (user.discord_id) {
+    throw new Error("Las cuentas vinculadas con Discord no pueden cambiar su usuario aquí.");
+  }
+
+  if (/\s/.test(String(nuevoUsernameRaw || "").trim())) {
+    throw new Error("El usuario no puede contener espacios.");
+  }
+
+  const userClean = normalizeUsername(nuevoUsernameRaw);
+  if (userClean.length < 3 || userClean.length > 24) {
+    throw new Error("El usuario debe tener entre 3 y 24 caracteres.");
+  }
+  if (userClean === user.username) {
+    throw new Error("El nuevo usuario es igual al actual.");
+  }
+
+  const { data: updated, error } = await supabase
+    .from("bot_users")
+    .update({ username: userClean })
+    .eq("id", userId)
+    .select("id, username, discord_id, avatar_url, banner_url, role")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") throw new Error("Ese nombre de usuario ya está en uso.");
+    throw new Error(error.message);
+  }
+
+  const purchases = await calcularProgresoVIP(userId);
+  return enriquecerUsuario(updated, purchases);
+}
+
+export async function actualizarPasswordLocal(userId, currentPassword, newPassword) {
+  const { data: user, error: findErr } = await supabase
+    .from("bot_users")
+    .select("id, discord_id, password_hash")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (findErr || !user) throw new Error("Usuario no encontrado.");
+  if (user.discord_id) {
+    throw new Error("Las cuentas vinculadas con Discord no usan contraseña local.");
+  }
+
+  if (!verifyPassword(String(currentPassword || ""), user.password_hash)) {
+    throw new Error("La contraseña actual es incorrecta.");
+  }
+
+  const pass = String(newPassword || "");
+  if (pass.length < 6 || !/[A-Z]/.test(pass) || !/\d/.test(pass)) {
+    throw new Error("La nueva contraseña requiere mínimo 6 caracteres, 1 mayúscula y 1 número.");
+  }
+
+  const passwordHash = hashPassword(pass);
+  const { error } = await supabase
+    .from("bot_users")
+    .update({ password_hash: passwordHash })
+    .eq("id", userId);
+
+  if (error) throw new Error(error.message);
+  return { ok: true };
 }
 
 export async function obtenerHistorialUsuario(userId) {
@@ -238,7 +341,6 @@ export async function obtenerHistorialUsuario(userId) {
   }));
 }
 
-// Protección contra IDOR: verifica id Y user_id al mismo tiempo
 export async function obtenerSuscripcionDeUsuario(subscriptionId, userId) {
   const { data: row, error } = await supabase
     .from("bot_subscriptions")
@@ -267,7 +369,7 @@ export async function obtenerSuscripcionDeUsuario(subscriptionId, userId) {
 export async function listarUsuariosAdmin() {
   const { data: users, error } = await supabase
     .from("bot_users")
-    .select("id, username, discord_username, role, avatar_url, created_at")
+    .select("id, username, discord_username, role, avatar_url, banner_url, created_at")
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);

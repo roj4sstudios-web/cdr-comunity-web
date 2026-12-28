@@ -1,4 +1,4 @@
-export function initAuthUI({ apiBase, onAuthChange }) {
+﻿export function initAuthUI({ apiBase, onAuthChange }) {
   const TOKEN_KEY = "cdr_auth_token";
   const DEFAULT_AVATAR = "media/silueta_mejorada.png";
 
@@ -6,6 +6,24 @@ export function initAuthUI({ apiBase, onAuthChange }) {
   const textoPerfil = document.getElementById("texto-perfil");
   const avatarPerfilBtn = document.getElementById("avatar-perfil-btn");
   const perfilAvatar = document.getElementById("perfil-avatar");
+
+  const perfilBanner = document.getElementById("perfil-banner");
+  const lblCambiarBanner = document.getElementById("lbl-cambiar-banner");
+  const inputBannerFile = document.getElementById("input-banner-file");
+  const btnGuardarBanner = document.getElementById("btn-guardar-banner");
+  const btnCancelarBanner = document.getElementById("btn-cancelar-banner");
+  const btnQuitarBanner = document.getElementById("btn-quitar-banner");
+  const bannerMsg = document.getElementById("banner-msg");
+
+  const accountSettingsBox = document.getElementById("account-settings-box");
+  const btnToggleSettings = document.getElementById("btn-toggle-settings");
+  const accountSettingsPanel = document.getElementById("account-settings-panel");
+  const formChangeUsername = document.getElementById("form-change-username");
+  const newUsernameInput = document.getElementById("new-username-input");
+  const formChangePassword = document.getElementById("form-change-password");
+  const currentPassInput = document.getElementById("current-pass-input");
+  const newPassInput = document.getElementById("new-pass-input");
+  const settingsMsg = document.getElementById("settings-msg");
 
   const modalAuth = document.getElementById("modal-auth");
   const btnCerrar = document.getElementById("cerrar-modal-auth");
@@ -66,6 +84,7 @@ export function initAuthUI({ apiBase, onAuthChange }) {
   let mode = "login";
   let currentToken = localStorage.getItem(TOKEN_KEY) || "";
   let currentUser = null;
+  let pendingBannerDataUrl = "";
   let cacheUsuariosAdmin = [];
 
   function getHeaders() {
@@ -76,6 +95,43 @@ export function initAuthUI({ apiBase, onAuthChange }) {
     const url = currentUser?.avatar_url || DEFAULT_AVATAR;
     if (avatarPerfilBtn) avatarPerfilBtn.src = url;
     if (perfilAvatar) perfilAvatar.src = url;
+
+    if (perfilBanner) {
+      const bannerUrl = currentUser?.banner_url || "";
+      if (bannerUrl) {
+        perfilBanner.style.backgroundImage = `url("${bannerUrl}")`;
+        perfilBanner.classList.add("has-banner");
+      } else {
+        perfilBanner.style.backgroundImage = "";
+        perfilBanner.classList.remove("has-banner");
+      }
+    }
+    if (btnQuitarBanner && !pendingBannerDataUrl) {
+      btnQuitarBanner.hidden = !currentUser?.banner_url;
+    }
+  }
+
+  function mostrarMsgBanner(texto, esError = false) {
+    if (!bannerMsg) return;
+    bannerMsg.textContent = texto;
+    bannerMsg.classList.toggle("is-error", esError);
+    bannerMsg.hidden = !texto;
+  }
+
+  function mostrarBotonesPreview(activo) {
+    if (lblCambiarBanner) lblCambiarBanner.hidden = activo;
+    if (btnGuardarBanner) btnGuardarBanner.hidden = !activo;
+    if (btnCancelarBanner) btnCancelarBanner.hidden = !activo;
+    if (btnQuitarBanner) {
+      btnQuitarBanner.hidden = activo || !currentUser?.banner_url;
+    }
+  }
+
+  function mostrarMsgSettings(texto, esError = false) {
+    if (!settingsMsg) return;
+    settingsMsg.textContent = texto;
+    settingsMsg.classList.toggle("is-error", esError);
+    settingsMsg.hidden = !texto;
   }
 
   function aplicarBadgeYProgreso(user) {
@@ -120,7 +176,7 @@ export function initAuthUI({ apiBase, onAuthChange }) {
       aplicarBadgeYProgreso(currentUser);
     }
     if (typeof onAuthChange === "function") {
-      onAuthChange(currentUser, getHeaders());
+      onAuthChange({ user: currentUser, headers: getHeaders() });
     }
   }
 
@@ -134,6 +190,19 @@ export function initAuthUI({ apiBase, onAuthChange }) {
     if (vistaAdmin) vistaAdmin.hidden = true;
     if (perfilContenidoNormal) perfilContenidoNormal.hidden = false;
     if (perfilNombre && currentUser) perfilNombre.textContent = `@${currentUser.username}`;
+
+    if (accountSettingsBox) {
+      accountSettingsBox.hidden = Boolean(currentUser?.discord_id);
+    }
+    if (accountSettingsPanel) accountSettingsPanel.hidden = true;
+    if (settingsMsg) settingsMsg.hidden = true;
+    if (newUsernameInput && currentUser && !currentUser.discord_id) {
+      newUsernameInput.value = currentUser.username || "";
+    }
+
+    pendingBannerDataUrl = "";
+    mostrarBotonesPreview(false);
+    mostrarMsgBanner("");
     actualizarAvatares();
     aplicarBadgeYProgreso(currentUser);
     cargarHistorial();
@@ -468,6 +537,7 @@ export function initAuthUI({ apiBase, onAuthChange }) {
     } catch {}
     currentToken = "";
     currentUser = null;
+    pendingBannerDataUrl = "";
     localStorage.removeItem(TOKEN_KEY);
     notify();
     cerrarModal();
@@ -508,7 +578,6 @@ export function initAuthUI({ apiBase, onAuthChange }) {
     trackearVisitaUnaVez();
   }
 
-  // Inicio de sesión con Discord
   document.getElementById("btn-discord-auth")?.addEventListener("click", () => {
     window.location.href = `${apiBase}/api/auth/discord`;
   });
@@ -521,6 +590,165 @@ export function initAuthUI({ apiBase, onAuthChange }) {
     const q = params.toString();
     history.replaceState(null, "", window.location.pathname + (q ? `?${q}` : ""));
   }
+
+  inputBannerFile?.addEventListener("change", () => {
+    const file = inputBannerFile.files?.[0];
+    inputBannerFile.value = "";
+    if (!file || !currentUser) return;
+
+    const isGif = file.type === "image/gif" || /\.gif$/i.test(file.name);
+    const isVipOrAdmin =
+      currentUser.effective_role === "vip" || currentUser.role === "admin";
+
+    if (isGif && !isVipOrAdmin) {
+      mostrarMsgBanner("Solo los usuarios VIP pueden subir fondos animados (.gif).", true);
+      return;
+    }
+
+    const maxBytes = isGif ? 5 * 1024 * 1024 : 3 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      mostrarMsgBanner(
+        isGif ? "El GIF no puede superar los 5 MB." : "La imagen no puede superar los 3 MB.",
+        true
+      );
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingBannerDataUrl = String(reader.result || "");
+      if (perfilBanner) {
+        perfilBanner.style.backgroundImage = `url("${pendingBannerDataUrl}")`;
+        perfilBanner.classList.add("has-banner");
+      }
+      mostrarBotonesPreview(true);
+      mostrarMsgBanner("Vista previa lista. Pulsa «Guardar fondo» para confirmar.");
+    };
+    reader.readAsDataURL(file);
+  });
+
+  btnGuardarBanner?.addEventListener("click", async () => {
+    if (!pendingBannerDataUrl || !currentUser) return;
+    btnGuardarBanner.disabled = true;
+    mostrarMsgBanner("Guardando fondo...");
+
+    try {
+      const res = await fetch(`${apiBase}/api/profile/banner`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({ dataUrl: pendingBannerDataUrl })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        mostrarMsgBanner(data.error || "No se pudo guardar el fondo.", true);
+        btnGuardarBanner.disabled = false;
+        return;
+      }
+      currentUser = data.user || { ...currentUser, banner_url: data.banner_url };
+      pendingBannerDataUrl = "";
+      actualizarAvatares();
+      mostrarBotonesPreview(false);
+      mostrarMsgBanner("Fondo guardado.");
+      setTimeout(() => mostrarMsgBanner(""), 2500);
+    } catch {
+      mostrarMsgBanner("Error de conexión al guardar el fondo.", true);
+    } finally {
+      btnGuardarBanner.disabled = false;
+    }
+  });
+
+  btnCancelarBanner?.addEventListener("click", () => {
+    pendingBannerDataUrl = "";
+    actualizarAvatares();
+    mostrarBotonesPreview(false);
+    mostrarMsgBanner("");
+  });
+
+  btnQuitarBanner?.addEventListener("click", async () => {
+    if (!currentUser) return;
+    mostrarMsgBanner("Quitando fondo...");
+    try {
+      const res = await fetch(`${apiBase}/api/profile/banner`, {
+        method: "DELETE",
+        headers: getHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        mostrarMsgBanner(data.error || "No se pudo quitar el fondo.", true);
+        return;
+      }
+      currentUser = data.user || { ...currentUser, banner_url: null };
+      pendingBannerDataUrl = "";
+      actualizarAvatares();
+      mostrarBotonesPreview(false);
+      mostrarMsgBanner("");
+    } catch {
+      mostrarMsgBanner("Error de conexión.", true);
+    }
+  });
+
+  btnToggleSettings?.addEventListener("click", () => {
+    if (!accountSettingsPanel) return;
+    accountSettingsPanel.hidden = !accountSettingsPanel.hidden;
+    if (settingsMsg) settingsMsg.hidden = true;
+  });
+
+  newUsernameInput?.addEventListener("input", () => {
+    const limpio = newUsernameInput.value.replace(/\s+/g, "");
+    if (newUsernameInput.value !== limpio) newUsernameInput.value = limpio;
+  });
+
+  formChangeUsername?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = newUsernameInput?.value.trim() || "";
+    if (/\s/.test(username)) {
+      mostrarMsgSettings("El usuario no puede contener espacios.", true);
+      return;
+    }
+    mostrarMsgSettings("Guardando usuario...");
+    try {
+      const res = await fetch(`${apiBase}/api/profile/username`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({ username })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        mostrarMsgSettings(data.error || "No se pudo cambiar el usuario.", true);
+        return;
+      }
+      currentUser = data.user;
+      if (perfilNombre) perfilNombre.textContent = `@${currentUser.username}`;
+      notify();
+      mostrarMsgSettings("Usuario actualizado.");
+    } catch {
+      mostrarMsgSettings("Error de conexión.", true);
+    }
+  });
+
+  formChangePassword?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    mostrarMsgSettings("Actualizando contraseña...");
+    try {
+      const res = await fetch(`${apiBase}/api/profile/password`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({
+          current_password: currentPassInput?.value || "",
+          new_password: newPassInput?.value || ""
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        mostrarMsgSettings(data.error || "No se pudo actualizar la contraseña.", true);
+        return;
+      }
+      formChangePassword.reset();
+      mostrarMsgSettings("Contraseña actualizada correctamente.");
+    } catch {
+      mostrarMsgSettings("Error de conexión.", true);
+    }
+  });
 
   restaurarSesion();
   return { getHeaders, getUser: () => currentUser, openLogin: abrirModal };
