@@ -308,3 +308,87 @@ export async function actualizarRolUsuario(targetUserId, newRole) {
   if (error) throw new Error(error.message);
   return data;
 }
+
+export async function crearUsuarioAdmin({ username, password, role = "common" }) {
+  const userClean = normalizeUsername(username);
+  if (userClean.length < 3 || userClean.length > 32) {
+    throw new Error("El usuario debe tener entre 3 y 32 caracteres.");
+  }
+  const pass = String(password || "");
+  if (pass.length < 6) {
+    throw new Error("La contraseña debe tener mínimo 6 caracteres.");
+  }
+  if (!["common", "vip", "admin"].includes(role)) {
+    throw new Error("Rol inválido.");
+  }
+
+  const passwordHash = hashPassword(pass);
+  const { data: user, error } = await supabase
+    .from("bot_users")
+    .insert({ username: userClean, password_hash: passwordHash, role })
+    .select("id, username, role, created_at")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") throw new Error("Ese usuario ya está registrado.");
+    throw new Error(error.message);
+  }
+  return { ...user, purchases: 0, effective_role: role };
+}
+
+export async function eliminarUsuarioAdmin(targetUserId) {
+  const { error } = await supabase
+    .from("bot_users")
+    .delete()
+    .eq("id", targetUserId);
+
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
+
+export async function registrarVisita({ userId = null, username = null, page = "/" }) {
+  await supabase.from("web_visits").insert({
+    user_id: userId,
+    username: username || null,
+    page: String(page || "/").slice(0, 120)
+  });
+}
+
+export async function obtenerStatsVisitas() {
+  const desde = new Date(Date.now() - 6 * 86400000);
+  desde.setHours(0, 0, 0, 0);
+
+  const { data: recientes, error } = await supabase
+    .from("web_visits")
+    .select("id, username, page, created_at")
+    .gte("created_at", desde.toISOString())
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  if (error) throw new Error(error.message);
+
+  const diasMap = new Map();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000);
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("es-DO", { weekday: "short", day: "numeric" });
+    diasMap.set(key, { date: key, label, count: 0 });
+  }
+
+  for (const v of recientes || []) {
+    const key = String(v.created_at || "").slice(0, 10);
+    if (diasMap.has(key)) {
+      diasMap.get(key).count += 1;
+    }
+  }
+
+  const { count: totalVisitas } = await supabase
+    .from("web_visits")
+    .select("id", { count: "exact", head: true });
+
+  return {
+    total: totalVisitas || 0,
+    days: Array.from(diasMap.values()),
+    recent: (recientes || []).slice(0, 20)
+  };
+}

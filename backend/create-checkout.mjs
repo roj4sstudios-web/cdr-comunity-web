@@ -10,7 +10,11 @@ import {
   obtenerHistorialUsuario,
   obtenerSuscripcionDeUsuario,
   listarUsuariosAdmin,
-  actualizarRolUsuario
+  actualizarRolUsuario,
+  crearUsuarioAdmin,
+  eliminarUsuarioAdmin,
+  registrarVisita,
+  obtenerStatsVisitas
 } from "./auth.mjs";
 import {
   crearSolicitudZelle,
@@ -353,6 +357,57 @@ app.patch("/api/admin/users/:id/role", async (req, res) => {
     return res.json({ ok: true, user: updated });
   } catch (err) {
     return res.status(400).json({ error: err.message });
+  }
+});
+
+app.post("/api/visits/track", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    await registrarVisita({
+      userId: user?.id || null,
+      username: user?.username || null,
+      page: req.body?.page || "/"
+    });
+    return res.json({ ok: true });
+  } catch {
+    return res.json({ ok: false });
+  }
+});
+
+app.post("/api/admin/users", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    const { username, password, role } = req.body || {};
+    const user = await crearUsuarioAdmin({ username, password, role });
+    return res.status(201).json({ ok: true, user });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete("/api/admin/users/:id", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    if (req.params.id === String(admin.id)) {
+      return res.status(400).json({ error: "No puedes eliminar tu propia cuenta admin." });
+    }
+    await eliminarUsuarioAdmin(req.params.id);
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/admin/visits", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    const stats = await obtenerStatsVisitas();
+    return res.json(stats);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 });
 

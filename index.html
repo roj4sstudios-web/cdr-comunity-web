@@ -398,11 +398,41 @@
 
         <div id="vista-admin" class="vista-admin" hidden>
           <div class="admin-top">
-            <strong>Gestión de Usuarios y Etiquetas</strong>
+            <strong>Panel de Administración</strong>
             <button type="button" id="btn-volver-perfil" class="btn-link-sm">← Volver al perfil</button>
           </div>
-          <input type="search" id="admin-search" class="admin-search" placeholder="Buscar por @usuario...">
-          <div id="admin-users-list" class="admin-users-list"></div>
+
+          <div class="admin-tabs">
+            <button type="button" class="admin-tab activa" id="tab-admin-users">Usuarios</button>
+            <button type="button" class="admin-tab" id="tab-admin-visits">Visitas &amp; Gráfico</button>
+          </div>
+
+          <div id="admin-panel-users" class="admin-panel">
+            <form id="admin-add-user-form" class="admin-add-form">
+              <input type="text" id="admin-new-user" placeholder="@usuario nuevo" required minlength="3" maxlength="24">
+              <input type="password" id="admin-new-pass" placeholder="Clave (6+)" required minlength="6">
+              <select id="admin-new-role">
+                <option value="common">COMÚN</option>
+                <option value="vip">VIP</option>
+                <option value="admin">ADMIN</option>
+              </select>
+              <button type="submit" class="btn-admin-add">+ Agregar</button>
+            </form>
+            <p id="admin-msg" class="admin-msg" hidden></p>
+
+            <input type="search" id="admin-search" class="admin-search" placeholder="Buscar por @usuario...">
+            <div id="admin-users-list" class="admin-users-list"></div>
+          </div>
+
+          <div id="admin-panel-visits" class="admin-panel" hidden>
+            <div class="visits-summary">
+              <span>Total histórico:</span>
+              <strong id="visits-total">0</strong>
+            </div>
+            <div id="visits-chart" class="visits-chart"></div>
+            <div class="visits-recent-title">Últimas visitas</div>
+            <div id="visits-recent-list" class="visits-recent-list"></div>
+          </div>
         </div>
 
         <div class="acciones">

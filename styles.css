@@ -1304,3 +1304,386 @@ Estilos admin
 .admin-users-list{max-height:260px;overflow-y:auto}
 .vip-progress-box[hidden],.btn-admin-toggle[hidden],.vista-admin[hidden]{display:none}
  
+/* Etiquetas de usuario */
+.perfil-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.perfil-header-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.user-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font: 700 0.65rem/1 Barlow, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.badge-common {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.badge-vip {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  color: #1c1002;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+}
+
+.badge-admin {
+  background: linear-gradient(90deg, #ff4f7a, #ff7b54);
+  color: #1a060b;
+  box-shadow: 0 0 12px rgba(255, 79, 122, 0.35);
+}
+
+/* Barra de progreso VIP */
+.vip-progress-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.vip-progress-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.vip-progress-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.vip-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  transition: width 0.35s ease;
+}
+
+/* Dashboard Admin */
+.btn-admin-toggle {
+  margin-top: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #ff5c7a;
+  background: rgba(255, 79, 122, 0.12);
+  color: var(--fg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-admin-toggle:hover {
+  background: rgba(255, 79, 122, 0.22);
+}
+
+.vista-admin {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.btn-link-sm {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.78rem;
+  text-decoration: underline;
+}
+
+.admin-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.admin-tab {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-tab.activa {
+  background: rgba(255, 79, 122, 0.16);
+  border-color: #ff5c7a;
+  color: var(--fg);
+}
+
+.admin-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-add-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-add-form input,
+.admin-add-form select {
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.78rem;
+}
+
+.btn-admin-add {
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #4ade80;
+  background: rgba(74, 222, 128, 0.15);
+  color: #4ade80;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-msg {
+  font-size: 0.76rem;
+  text-align: center;
+  margin: 0;
+}
+
+.admin-search {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.82rem;
+}
+
+.admin-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.admin-user-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-user-info {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.82rem;
+}
+
+.admin-user-info span {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.admin-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-role-select {
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.72rem;
+}
+
+.btn-admin-del {
+  background: rgba(255, 79, 122, 0.12);
+  border: 1px solid rgba(255, 79, 122, 0.45);
+  border-radius: 6px;
+  padding: 3px 6px;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.btn-admin-del:hover {
+  background: rgba(255, 79, 122, 0.28);
+}
+
+.admin-empty {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: center;
+  padding: 8px 0;
+}
+
+/* Gráfico y lista de visitas */
+.visits-summary {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.visits-summary strong {
+  color: var(--fg);
+}
+
+.visits-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  height: 110px;
+  padding: 10px 8px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.visit-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  gap: 4px;
+}
+
+.visit-num {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+
+.visit-bar-track {
+  flex: 1;
+  width: 100%;
+  max-width: 24px;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.visit-bar-fill {
+  width: 100%;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ff7b54, #ff4f7a);
+  transition: height 0.3s ease;
+}
+
+.visit-lbl {
+  font-size: 0.64rem;
+  color: var(--muted);
+  text-transform: capitalize;
+}
+
+.visits-recent-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.visits-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.visit-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+}
+
+.visit-guest {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.visit-time {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+Estilos admin
+ · CSS
+/* Pegar al final de styles.css */
+.perfil-header-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.user-badge{padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700}
+.badge-common{background:#555;color:#fff}
+.badge-vip{background:#f5c542;color:#111}
+.badge-admin{background:#d64545;color:#fff}
+.vip-progress-box{margin:12px 0}
+.vip-progress-top{display:flex;justify-content:space-between;font-size:.85rem}
+.vip-progress-bar{height:8px;border-radius:99px;background:rgba(128,128,128,.3);overflow:hidden}
+.vip-progress-fill{height:100%;background:#f5c542}
+.btn-admin-toggle,.admin-search{width:100%;margin:8px 0;padding:10px;border-radius:8px;font:inherit}
+.admin-top,.admin-user-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
+.admin-user-info{display:flex;flex-direction:column;text-align:left}
+.admin-users-list{max-height:260px;overflow-y:auto}
+.vip-progress-box[hidden],.btn-admin-toggle[hidden],.vista-admin[hidden]{display:none}
+.admin-tabs,.admin-add-form,.admin-user-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.admin-tab,.btn-admin-add,.btn-admin-del,.admin-add-form input,.admin-add-form select{padding:8px 10px;border-radius:8px;font:inherit}
+.admin-tab.activa{background:#f5c542;color:#111}
+.visits-chart{display:flex;gap:6px;height:150px;margin:12px 0}
+.visit-col{flex:1;display:flex;flex-direction:column;align-items:center;font-size:.75rem}
+.visit-bar-track{flex:1;width:100%;display:flex;align-items:flex-end;background:rgba(128,128,128,.2);border-radius:6px}
+.visit-bar-fill{width:100%;background:#f5c542;border-radius:6px}
+.visits-recent-list{max-height:180px;overflow-y:auto}
+.visit-row{display:flex;justify-content:space-between;padding:4px 0}
+.admin-panel[hidden],.admin-msg[hidden]{display:none}
+ 

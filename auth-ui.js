@@ -27,6 +27,21 @@ export function initAuthUI({ apiBase, onAuthChange }) {
   const adminSearch = document.getElementById("admin-search");
   const adminUsersList = document.getElementById("admin-users-list");
 
+  const tabAdminUsers = document.getElementById("tab-admin-users");
+  const tabAdminVisits = document.getElementById("tab-admin-visits");
+  const adminPanelUsers = document.getElementById("admin-panel-users");
+  const adminPanelVisits = document.getElementById("admin-panel-visits");
+
+  const adminAddForm = document.getElementById("admin-add-user-form");
+  const adminNewUser = document.getElementById("admin-new-user");
+  const adminNewPass = document.getElementById("admin-new-pass");
+  const adminNewRole = document.getElementById("admin-new-role");
+  const adminMsg = document.getElementById("admin-msg");
+
+  const visitsTotal = document.getElementById("visits-total");
+  const visitsChart = document.getElementById("visits-chart");
+  const visitsRecentList = document.getElementById("visits-recent-list");
+
   const historialLista = document.getElementById("historial-lista");
   const btnLogout = document.getElementById("btn-logout");
 
@@ -45,6 +60,8 @@ export function initAuthUI({ apiBase, onAuthChange }) {
   const passReqList = document.getElementById("pass-req-list");
 
   const ADMIN_USERS_API = `${apiBase}/api/admin/users`;
+  const ADMIN_VISITS_API = `${apiBase}/api/admin/visits`;
+  const VISITS_TRACK_API = `${apiBase}/api/visits/track`;
 
   let mode = "login";
   let currentToken = localStorage.getItem(TOKEN_KEY) || "";
@@ -165,6 +182,14 @@ export function initAuthUI({ apiBase, onAuthChange }) {
     }
   }
 
+  function mostrarMsgAdmin(texto, esError = false) {
+    if (!adminMsg) return;
+    adminMsg.hidden = false;
+    adminMsg.textContent = texto;
+    adminMsg.style.color = esError ? "#ff6b6b" : "#4ade80";
+    setTimeout(() => { adminMsg.hidden = true; }, 3500);
+  }
+
   async function cargarHistorial() {
     if (!historialLista || !currentToken) return;
     historialLista.innerHTML = `<p class="admin-empty">Cargando historial...</p>`;
@@ -212,11 +237,14 @@ export function initAuthUI({ apiBase, onAuthChange }) {
           <strong>@${u.username}</strong>
           <span>${u.purchases} compra(s)</span>
         </div>
-        <select class="admin-role-select" data-user-id="${u.id}">
-          <option value="common" ${u.role === "common" ? "selected" : ""}>CLIENTE COMÚN</option>
-          <option value="vip" ${u.role === "vip" ? "selected" : ""}>VIP</option>
-          <option value="admin" ${u.role === "admin" ? "selected" : ""}>ADMIN</option>
-        </select>
+        <div class="admin-user-actions">
+          <select class="admin-role-select" data-user-id="${u.id}">
+            <option value="common" ${u.role === "common" ? "selected" : ""}>CLIENTE COMÚN</option>
+            <option value="vip" ${u.role === "vip" ? "selected" : ""}>VIP</option>
+            <option value="admin" ${u.role === "admin" ? "selected" : ""}>ADMIN</option>
+          </select>
+          <button type="button" class="btn-admin-del" data-user-id="${u.id}" data-username="${u.username}" title="Eliminar usuario">🗑</button>
+        </div>
       </div>`
       )
       .join("");
@@ -243,14 +271,127 @@ export function initAuthUI({ apiBase, onAuthChange }) {
                 : newRole;
             aplicarBadgeYProgreso(currentUser);
           }
+          mostrarMsgAdmin("Rol actualizado.");
         } catch {
-          alert("No se pudo actualizar el rol.");
+          mostrarMsgAdmin("No se pudo actualizar el rol.", true);
         } finally {
           sel.disabled = false;
         }
       });
     });
+
+    adminUsersList.querySelectorAll(".btn-admin-del").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const targetId = btn.dataset.userId;
+        const uname = btn.dataset.username;
+        if (!confirm(`¿Seguro que deseas eliminar a @${uname}? Esta acción no se puede deshacer.`)) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch(`${ADMIN_USERS_API}/${targetId}`, {
+            method: "DELETE",
+            headers: getHeaders()
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Error al eliminar.");
+          cacheUsuariosAdmin = cacheUsuariosAdmin.filter((x) => x.id !== targetId);
+          renderListaAdmin(adminSearch?.value || "");
+          mostrarMsgAdmin(`Usuario @${uname} eliminado.`);
+        } catch (err) {
+          mostrarMsgAdmin(err.message || "No se pudo eliminar.", true);
+          btn.disabled = false;
+        }
+      });
+    });
   }
+
+  adminAddForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(ADMIN_USERS_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({
+          username: adminNewUser?.value.trim(),
+          password: adminNewPass?.value,
+          role: adminNewRole?.value || "common"
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "No se pudo crear el usuario.");
+      cacheUsuariosAdmin.unshift(data.user);
+      adminAddForm.reset();
+      renderListaAdmin(adminSearch?.value || "");
+      mostrarMsgAdmin(`Usuario @${data.user.username} agregado.`);
+    } catch (err) {
+      mostrarMsgAdmin(err.message || "Error al agregar usuario.", true);
+    }
+  });
+
+  async function cargarVisitasAdmin() {
+    if (!visitsChart || !visitsRecentList) return;
+    visitsChart.innerHTML = `<span class="admin-empty">Cargando gráfico...</span>`;
+    try {
+      const res = await fetch(ADMIN_VISITS_API, { headers: getHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (visitsTotal) visitsTotal.textContent = String(data.total || 0);
+
+      const days = data.days || [];
+      const maxVal = Math.max(1, ...days.map((d) => d.count));
+
+      visitsChart.innerHTML = days
+        .map((d) => {
+          const pct = Math.max(4, Math.round((d.count / maxVal) * 100));
+          return `
+            <div class="visit-col" title="${d.label}: ${d.count} visitas">
+              <span class="visit-num">${d.count}</span>
+              <div class="visit-bar-track">
+                <div class="visit-bar-fill" style="height:${pct}%"></div>
+              </div>
+              <span class="visit-lbl">${d.label.split(" ")[0]}</span>
+            </div>`;
+        })
+        .join("");
+
+      const recent = data.recent || [];
+      if (!recent.length) {
+        visitsRecentList.innerHTML = `<span class="admin-empty">Aún no hay visitas registradas.</span>`;
+        return;
+      }
+      visitsRecentList.innerHTML = recent
+        .map((v) => {
+          const hora = new Date(v.created_at).toLocaleString("es-DO", {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+          const quien = v.username ? `<strong>@${v.username}</strong>` : `<span class="visit-guest">Invitado</span>`;
+          return `
+            <div class="visit-row">
+              ${quien}
+              <span class="visit-time">${hora}</span>
+            </div>`;
+        })
+        .join("");
+    } catch {
+      visitsChart.innerHTML = `<span class="admin-empty">Error al cargar visitas.</span>`;
+    }
+  }
+
+  tabAdminUsers?.addEventListener("click", () => {
+    tabAdminUsers.classList.add("activa");
+    tabAdminVisits?.classList.remove("activa");
+    if (adminPanelUsers) adminPanelUsers.hidden = false;
+    if (adminPanelVisits) adminPanelVisits.hidden = true;
+  });
+
+  tabAdminVisits?.addEventListener("click", () => {
+    tabAdminVisits.classList.add("activa");
+    tabAdminUsers?.classList.remove("activa");
+    if (adminPanelUsers) adminPanelUsers.hidden = true;
+    if (adminPanelVisits) adminPanelVisits.hidden = false;
+    cargarVisitasAdmin();
+  });
 
   btnAbrirAdmin?.addEventListener("click", async () => {
     if (!vistaAdmin || !perfilContenidoNormal || !adminUsersList) return;
@@ -332,9 +473,22 @@ export function initAuthUI({ apiBase, onAuthChange }) {
     cerrarModal();
   });
 
+  function trackearVisitaUnaVez() {
+    try {
+      if (sessionStorage.getItem("cdr_visit_tracked")) return;
+      sessionStorage.setItem("cdr_visit_tracked", "1");
+      fetch(VISITS_TRACK_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({ page: window.location.pathname })
+      }).catch(() => {});
+    } catch {}
+  }
+
   async function restaurarSesion() {
     if (!currentToken) {
       notify();
+      trackearVisitaUnaVez();
       return;
     }
     try {
@@ -351,6 +505,7 @@ export function initAuthUI({ apiBase, onAuthChange }) {
       currentUser = null;
     }
     notify();
+    trackearVisitaUnaVez();
   }
 
   // Inicio de sesión con Discord
