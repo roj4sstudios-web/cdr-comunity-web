@@ -7,6 +7,7 @@ import {
   loginORegistrarConDiscord,
   obtenerUsuarioPorToken,
   actualizarBannerUsuario,
+  actualizarBioUsuario,
   subirBannerASupabase,
   actualizarUsernameLocal,
   actualizarPasswordLocal,
@@ -28,22 +29,23 @@ import {
   crearOrdenPayPal,
   capturarOrdenPayPal
 } from "./providers/paypal.mjs";
+import {
+  obtenerPrecios,
+  actualizarPrecioAdmin,
+  obtenerRegistroCambios,
+  registrarCambioAdmin
+} from "./admin-config.mjs";
 
 const app = express();
 const oauthStates = new Map();
 
-const PRECIOS_PLAN_USD = {
-  weekly: 3,
-  quarterly: 10,
-  monthly_unit: 5
-};
-
-function calcularPrecioServidor(planCode, monthsQtyRaw) {
+async function calcularPrecioServidor(planCode, monthsQtyRaw) {
+  const precios = await obtenerPrecios();
   if (planCode === "weekly") {
-    return { plan_code: "weekly", months_qty: 0, amount_usd: PRECIOS_PLAN_USD.weekly };
+    return { plan_code: "weekly", months_qty: 0, amount_usd: precios.weekly.amount_usd };
   }
   if (planCode === "quarterly") {
-    return { plan_code: "quarterly", months_qty: 3, amount_usd: PRECIOS_PLAN_USD.quarterly };
+    return { plan_code: "quarterly", months_qty: 3, amount_usd: precios.quarterly.amount_usd };
   }
   if (planCode === "monthly") {
     const meses = Math.floor(Number(monthsQtyRaw));
@@ -53,7 +55,7 @@ function calcularPrecioServidor(planCode, monthsQtyRaw) {
     return {
       plan_code: "monthly",
       months_qty: meses,
-      amount_usd: meses * PRECIOS_PLAN_USD.monthly_unit
+      amount_usd: meses * precios.monthly.amount_usd
     };
   }
   throw new Error("Plan inválido.");
@@ -108,6 +110,16 @@ app.use(express.json({ limit: "15mb" }));
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
+});
+
+// ---- PRECIOS PÚBLICOS (fuente única de verdad) ----
+app.get("/api/prices", async (_req, res) => {
+  try {
+    const prices = await obtenerPrecios();
+    return res.json({ prices });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 // ---- AUTH DISCORD OAUTH2 ----
@@ -231,9 +243,12 @@ app.post("/api/profile/banner", async (req, res) => {
 
     const mimeType = match[1].toLowerCase();
     const isGif = mimeType === "image/gif";
-    const isVipOrAdmin = user.effective_role === "vip" || user.role === "admin";
+    const isVipOrStaff =
+      user.effective_role === "vip" ||
+      user.role === "admin" ||
+      user.role === "owner";
 
-    if (isGif && !isVipOrAdmin) {
+    if (isGif && !isVipOrStaff) {
       return res.status(403).json({
         error: "Solo los usuarios VIP pueden subir fondos animados (.gif)."
       });
@@ -275,7 +290,28 @@ app.delete("/api/profile/banner", async (req, res) => {
   }
 });
 
-// ---- AJUSTES DE CUENTA LOCAL (solo usuarios SIN Discord) ----
+// ---- DESCRIPCIÓN / BIO DE PERFIL ----
+app.patch("/api/profile/bio", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+
+    const { bio } = req.body || {};
+    if (bio !== undefined && typeof bio !== "string") {
+      return res.status(400).json({ error: "La descripción debe ser texto." });
+    }
+    if ((bio || "").trim().length > 200) {
+      return res.status(400).json({ error: "La descripción no puede superar los 200 caracteres." });
+    }
+
+    const updatedUser = await actualizarBioUsuario(user.id, bio || "");
+    return res.json({ ok: true, bio: updatedUser.bio, user: updatedUser });
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || "No se pudo guardar la descripción." });
+  }
+});
+
+// ---- AJUSTES DE CUENTA LOCAL ----
 app.patch("/api/profile/username", async (req, res) => {
   try {
     const user = await obtenerUsuarioPorToken(leerBearer(req));
@@ -343,7 +379,7 @@ app.post("/api/payments/paypal/create-order", async (req, res) => {
       return res.status(400).json({ error: "Debes aceptar los documentos legales." });
     }
 
-    const precio = calcularPrecioServidor(plan_code, months_qty);
+    const precio = await calcularPrecioServidor(plan_code, months_qty);
     const user = await obtenerUsuarioPorToken(leerBearer(req));
 
     const result = await crearOrdenPayPal({
@@ -383,7 +419,7 @@ app.post("/api/payments/zelle/request", async (req, res) => {
       return res.status(400).json({ error: "Debes aceptar los documentos legales." });
     }
 
-    const precio = calcularPrecioServidor(plan_code, months_qty);
+    const precio = await calcularPrecioServidor(plan_code, months_qty);
     const user = await obtenerUsuarioPorToken(leerBearer(req));
     if (!user) {
       return res.status(401).json({ error: "Inicia sesión antes de enviar tu pago por Zelle." });
@@ -409,7 +445,7 @@ app.post("/api/payments/zelle/request", async (req, res) => {
   }
 });
 
-// ---- ADMIN ----
+// ---- ADMIN / OWNER ----
 app.post("/api/admin/payments/zelle/:id/approve", async (req, res) => {
   if (!esAdminValido(req)) {
     return res.status(403).json({ error: "No autorizado." });
@@ -427,8 +463,21 @@ app.post("/api/admin/payments/zelle/:id/approve", async (req, res) => {
 
 async function requerirAdmin(req, res) {
   const user = await obtenerUsuarioPorToken(leerBearer(req));
-  if (!user || user.role !== "admin") {
+  if (!user || !["admin", "owner"].includes(user.role)) {
     res.status(403).json({ error: "Acceso denegado: solo administradores." });
+    return null;
+  }
+  return user;
+}
+
+async function requerirOwner(req, res) {
+  const user = await obtenerUsuarioPorToken(leerBearer(req));
+  const esOwner =
+    user &&
+    (user.role === "owner" ||
+      String(user.username || "").trim().toLowerCase() === "xrojas4878");
+  if (!esOwner) {
+    res.status(403).json({ error: "Acceso denegado: solo el Dueño (Owner) puede modificar los precios." });
     return null;
   }
   return user;
@@ -450,7 +499,12 @@ app.patch("/api/admin/users/:id/role", async (req, res) => {
   if (!admin) return;
   try {
     const { role } = req.body || {};
-    const updated = await actualizarRolUsuario(req.params.id, role);
+    const updated = await actualizarRolUsuario(req.params.id, role, admin);
+    await registrarCambioAdmin({
+      admin,
+      action: "ROL_ACTUALIZADO",
+      detail: `Cambió el rol de @${updated.username} a ${String(role).toUpperCase()}`
+    });
     return res.json({ ok: true, user: updated });
   } catch (err) {
     return res.status(400).json({ error: err.message });
@@ -476,7 +530,12 @@ app.post("/api/admin/users", async (req, res) => {
   if (!admin) return;
   try {
     const { username, password, role } = req.body || {};
-    const user = await crearUsuarioAdmin({ username, password, role });
+    const user = await crearUsuarioAdmin({ username, password, role }, admin);
+    await registrarCambioAdmin({
+      admin,
+      action: "USUARIO_CREADO",
+      detail: `Creó el usuario @${user.username} con rol ${String(role || "common").toUpperCase()}`
+    });
     return res.status(201).json({ ok: true, user });
   } catch (err) {
     return res.status(400).json({ error: err.message });
@@ -488,9 +547,14 @@ app.delete("/api/admin/users/:id", async (req, res) => {
   if (!admin) return;
   try {
     if (req.params.id === String(admin.id)) {
-      return res.status(400).json({ error: "No puedes eliminar tu propia cuenta admin." });
+      return res.status(400).json({ error: "No puedes eliminar tu propia cuenta." });
     }
-    await eliminarUsuarioAdmin(req.params.id);
+    await eliminarUsuarioAdmin(req.params.id, admin);
+    await registrarCambioAdmin({
+      admin,
+      action: "USUARIO_ELIMINADO",
+      detail: `Eliminó el usuario con ID ${req.params.id}`
+    });
     return res.json({ ok: true });
   } catch (err) {
     return res.status(400).json({ error: err.message });
@@ -503,6 +567,35 @@ app.get("/api/admin/visits", async (req, res) => {
   try {
     const stats = await obtenerStatsVisitas();
     return res.json(stats);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ---- SOLO OWNER: PRECIOS DINÁMICOS ----
+app.patch("/api/admin/prices/:planCode", async (req, res) => {
+  const owner = await requerirOwner(req, res);
+  if (!owner) return;
+  try {
+    const { amount_usd } = req.body || {};
+    const updated = await actualizarPrecioAdmin({
+      planCode: req.params.planCode,
+      amountUsd: amount_usd,
+      admin: owner
+    });
+    return res.json({ ok: true, price: updated });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+// ---- ADMIN / OWNER: REGISTRO DE CAMBIOS ----
+app.get("/api/admin/audit-log", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    const logs = await obtenerRegistroCambios(50);
+    return res.json({ logs });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

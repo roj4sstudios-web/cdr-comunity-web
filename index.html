@@ -3,44 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="google-site-verification" content="c5919913f60b6842">
   <title>CDR Comunity</title>
   <meta name="description" content="Entra al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
-
-  <!-- Open Graph / Vista previa para Discord, WhatsApp y redes -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://cdr-comunity.netlify.app/">
-  <meta property="og:site_name" content="CDR Comunity">
-  <meta property="og:title" content="CDR Comunity — Bot R, Cuentas & Scrims">
-  <meta property="og:description" content="Entra al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
-  <meta property="og:image" content="https://cdr-comunity.netlify.app/media/logo_redondo.png">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
-
-  <!-- Twitter / Discord tarjeta grande -->
+  <meta property="og:title" content="CDR Comunity">
+  <meta property="og:description" content="Bot R de WhatsApp, sistema de cuentas, torneos y scrims en CDR Comunity.">
+  <meta property="og:image" content="https://cdr-comunity.netlify.app/banner.webp">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="CDR Comunity — Bot R, Cuentas & Scrims">
-  <meta name="twitter:description" content="Entra al servidor de Discord de CDR Comunity y conoce nuestro Bot R de WhatsApp, sistema de cuentas y grupos de torneos y scrims.">
-  <meta name="twitter:image" content="https://cdr-comunity.netlify.app/media/logo_redondo.png">
-
-  <link rel="icon" type="image/png" id="favicon" href="media/favicon_blanco.png?v=3">
-  <script>
-    const temaOscuro = window.matchMedia('(prefers-color-scheme: dark)');
-    const ponerFavicon = () => {
-      document.getElementById('favicon').href =
-        temaOscuro.matches ? 'media/favicon_blanco.png?v=3' : 'media/favicon_negro.png?v=3';
-    };
-    ponerFavicon();
-    temaOscuro.addEventListener('change', ponerFavicon);
-  </script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Barlow:wght@500;600&display=swap">
+  <link rel="icon" href="logo.webp">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Barlow:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="barra-tema">
     <button type="button" class="btn-perfil" id="btn-abrir-perfil">
-      <img id="avatar-perfil-btn" class="avatar-perfil-btn" src="media/silueta_mejorada.png" alt="Avatar">
+      <img src="media/silueta_mejorada.png" alt="" class="avatar-perfil-btn" id="avatar-perfil-btn">
       <span id="texto-perfil">Iniciar sesión</span>
     </button>
 
@@ -70,7 +46,7 @@
   <div class="cinta" aria-hidden="true"><div id="c1"></div></div>
 
   <main class="contenedor">
-    <img class="logo" src="media/logo_redondo.png" alt="CDR Comunity">
+    <img class="logo" src="logo.webp" alt="Logo de CDR Comunity">
     <h1>Bienvenido a CDR Comunity</h1>
     <p>Entra a nuestro servidor y únete a la comunidad.</p>
 
@@ -98,7 +74,7 @@
           <div class="card-head">
             <span class="etiqueta-sm">WHATSAPP BOT</span>
             <h3 id="botr-titulo">Bot R — WhatsApp</h3>
-            <p>Bot modular en Node.js (ESM), Baileys y Base de Datos. Prefijo: <code>.</code> (punto). Ideal para grupos; algunos comandos responden en privado.</p>
+            <p>Bot modular en Node.js (ESM), Baileys y Supabase. Prefijo: <code>.</code> (punto). Ideal para grupos; algunos comandos responden en privado.</p>
           </div>
 
           <div class="tabs" role="tablist" aria-label="Categorías de Bot R">
@@ -161,7 +137,7 @@
               <button type="button" class="plan-card" data-plan="weekly">
                 <strong class="plan-nombre">1 Semana</strong>
                 <div class="plan-precio">
-                  <span class="precio-num">$3</span>
+                  <span class="precio-num" id="precio-semanal">$3</span>
                   <span class="precio-moneda">USD</span>
                 </div>
                 <span class="plan-nota">Ideal para probar</span>
@@ -185,7 +161,7 @@
                 <span class="plan-badge badge-ahorro">AHORRAS $5</span>
                 <strong class="plan-nombre">3 Meses</strong>
                 <div class="plan-precio">
-                  <span class="precio-num">$10</span>
+                  <span class="precio-num" id="precio-trimestral">$10</span>
                   <span class="precio-moneda">USD</span>
                 </div>
                 <span class="plan-nota">≈ $3.33 al mes</span>
@@ -197,16 +173,16 @@
             <div class="metodos-pago metodos-pro" role="radiogroup" aria-label="Método de pago">
               <label class="metodo-opcion metodo-activo">
                 <input type="radio" name="metodo_pago" value="zelle" checked>
-                <img src="media/zelle.webp" alt="Zelle" class="metodo-ico-img">
+                <span class="metodo-ico ico-zelle" aria-hidden="true">Z</span>
                 <div class="metodo-txt">
-                  <strong>Zelle <span class="check-metodo">✓</span></strong>
+                  <strong>Zelle — USD <span class="check-metodo">✓</span></strong>
                   <span>Verificación manual</span>
                 </div>
               </label>
 
               <label class="metodo-opcion">
                 <input type="radio" name="metodo_pago" value="paypal">
-                <img src="media/paypal-logo-download.webp" alt="PayPal" class="metodo-ico-img">
+                <span class="metodo-ico ico-paypal" aria-hidden="true">P</span>
                 <div class="metodo-txt">
                   <strong>PayPal <span class="check-metodo">✓</span></strong>
                   <span>Automático · Key instantánea</span>
@@ -215,7 +191,7 @@
 
               <label class="metodo-opcion metodo-disabled">
                 <input type="radio" name="metodo_pago" value="azul">
-                <img src="media/Azul_logo.webp" alt="Azul" class="metodo-ico-img">
+                <span class="metodo-ico ico-azul" aria-hidden="true">A</span>
                 <div class="metodo-txt">
                   <strong>Azul (Popular en República Dominicana) <span class="check-metodo">✓</span></strong>
                   <span>Próximamente</span>
@@ -326,11 +302,12 @@
 
   <div class="cinta inv" aria-hidden="true"><div id="c2"></div></div>
 
+  <!-- MODAL AUTH / PERFIL -->
   <div class="modal-backdrop" id="modal-auth" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-auth-titulo">
       <button type="button" class="modal-cerrar" id="cerrar-modal-auth" aria-label="Cerrar">×</button>
       <button type="button" class="modal-logo-cerrar" id="btn-logo-cerrar" aria-label="Cerrar ventana" title="Cerrar ventana">
-        <img src="media/logo_redondo.png" alt="Logo CDR Comunity">
+        <img src="logo.webp" alt="Logo CDR Comunity">
       </button>
 
       <div id="vista-auth">
@@ -346,7 +323,6 @@
           <label>
             Usuario
             <input type="text" id="auth-user" autocomplete="username" placeholder="ej. rojas_r" required>
-            <small id="user-espacio-aviso" class="field-error" hidden>No se permiten espacios en el usuario.</small>
           </label>
           <label>
             Contraseña
@@ -371,13 +347,13 @@
           <button type="submit" class="btn btn-wa" id="btn-submit-auth">Entrar</button>
         </form>
 
-        <div class="auth-divider"><span>o</span></div>
+        <div class="auth-divider"><span>o continúa con</span></div>
 
         <button type="button" class="btn-discord-oauth" id="btn-discord-auth">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/>
           </svg>
-          <span>Continuar con Discord</span>
+          <span>Discord</span>
         </button>
 
         <p id="aviso-auth" role="status" aria-live="polite"></p>
@@ -387,115 +363,182 @@
         <div class="perfil-banner-wrap">
           <div class="perfil-banner" id="perfil-banner"></div>
           <div class="perfil-banner-actions">
-            <label class="btn-banner-upload" id="lbl-cambiar-banner" title="Cambiar fondo de perfil">
+            <label class="btn-banner-upload" title="Cambiar fondo de perfil">
+              Cambiar fondo
               <input type="file" id="input-banner-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-              <span>Cambiar fondo</span>
             </label>
-            <button type="button" id="btn-guardar-banner" class="btn-banner-confirm" hidden>Guardar fondo</button>
-            <button type="button" id="btn-cancelar-banner" class="btn-banner-cancel" hidden>Cancelar</button>
-            <button type="button" id="btn-quitar-banner" class="btn-banner-remove" hidden title="Quitar fondo">×</button>
+            <button type="button" class="btn-banner-remove" id="btn-quitar-banner" title="Quitar fondo" hidden>×</button>
           </div>
         </div>
+        <p class="banner-msg" id="banner-msg" hidden></p>
 
         <div class="perfil-header perfil-header-discord">
-          <img id="perfil-avatar" class="perfil-avatar" src="media/silueta_mejorada.png" alt="Foto de perfil">
+          <img src="media/silueta_mejorada.png" alt="Avatar" class="perfil-avatar" id="perfil-avatar">
           <div class="perfil-meta">
             <span class="etiqueta-sm">MI PERFIL</span>
             <div class="perfil-header-row">
               <h3 id="perfil-nombre">@usuario</h3>
-              <span id="perfil-badge" class="user-badge badge-common">CLIENTE COMÚN</span>
+              <span class="user-badge badge-common" id="perfil-badge">CLIENTE COMÚN</span>
             </div>
           </div>
         </div>
 
-        <p id="banner-msg" class="banner-msg" role="status" hidden></p>
+        <div class="perfil-bio-box">
+          <div class="perfil-bio-view" id="perfil-bio-view">
+            <p class="perfil-bio-text is-empty" id="perfil-bio-text">Sin descripción aún.</p>
+            <button type="button" class="btn-bio-edit" id="btn-edit-bio">Editar</button>
+          </div>
+          <div id="perfil-bio-editor" hidden>
+            <textarea class="perfil-bio-input" id="perfil-bio-input" rows="2" maxlength="200" placeholder="Escribe una breve descripción..."></textarea>
+            <div class="perfil-bio-footer">
+              <span class="perfil-bio-count" id="perfil-bio-count">0 / 200</span>
+              <div class="perfil-bio-actions">
+                <button type="button" class="btn-bio-cancel" id="btn-cancel-bio">Cancelar</button>
+                <button type="button" class="btn-bio-save" id="btn-save-bio">Guardar</button>
+              </div>
+            </div>
+          </div>
+          <p class="bio-msg" id="bio-msg" hidden></p>
+        </div>
 
-        <div id="vip-progress-box" class="vip-progress-box" hidden>
+        <div class="vip-progress-box" id="vip-progress-box" hidden>
           <div class="vip-progress-top">
-            <span>Progreso a <strong>VIP</strong></span>
-            <span id="vip-progress-text">0 / 3 compras</span>
+            <span>Progreso a VIP</span>
+            <strong id="vip-progress-text">0 / 3 compras</strong>
           </div>
           <div class="vip-progress-bar">
-            <div id="vip-progress-fill" class="vip-progress-fill" style="width: 0%;"></div>
+            <div class="vip-progress-fill" id="vip-progress-fill" style="width: 0%"></div>
           </div>
         </div>
 
-        <button type="button" id="btn-abrir-admin" class="btn-admin-toggle" hidden>
-          Panel de Administrador
-        </button>
-
-        <div id="perfil-contenido-normal">
-          <div id="account-settings-box" class="account-settings-box" hidden>
-            <button type="button" id="btn-toggle-settings" class="btn-settings-toggle">
-              Ajustes de cuenta (usuario y clave)
-            </button>
-
-            <div id="account-settings-panel" class="account-settings-panel" hidden>
-              <form id="form-change-username" class="settings-form">
-                <label for="new-username-input">Nuevo usuario</label>
-                <div class="settings-row">
-                  <input type="text" id="new-username-input" placeholder="sin espacios (3-24)" minlength="3" maxlength="24" required>
-                  <button type="submit" class="btn-settings-save">Guardar</button>
-                </div>
-              </form>
-
-              <form id="form-change-password" class="settings-form">
-                <label for="current-pass-input">Cambiar contraseña</label>
-                <input type="password" id="current-pass-input" placeholder="Contraseña actual" required>
-                <input type="password" id="new-pass-input" placeholder="Nueva (6+, 1 mayús., 1 núm.)" minlength="6" required>
-                <button type="submit" class="btn-settings-save">Actualizar clave</button>
-              </form>
-
-              <p id="settings-msg" class="settings-msg" hidden></p>
-            </div>
-          </div>
-
-          <p>Historial de compras y licencias de Bot R.</p>
-          <div id="historial-lista" class="historial-lista"></div>
-        </div>
-
-        <div id="vista-admin" class="vista-admin" hidden>
-          <div class="admin-top">
-            <strong>Panel de Administración</strong>
-            <button type="button" id="btn-volver-perfil" class="btn-link-sm">← Volver al perfil</button>
-          </div>
-
-          <div class="admin-tabs">
-            <button type="button" class="admin-tab activa" id="tab-admin-users">Usuarios</button>
-            <button type="button" class="admin-tab" id="tab-admin-visits">Visitas &amp; Gráfico</button>
-          </div>
-
-          <div id="admin-panel-users" class="admin-panel">
-            <form id="admin-add-user-form" class="admin-add-form">
-              <input type="text" id="admin-new-user" placeholder="@usuario nuevo" required minlength="3" maxlength="24">
-              <input type="password" id="admin-new-pass" placeholder="Clave (6+)" required minlength="6">
-              <select id="admin-new-role">
-                <option value="common">COMÚN</option>
-                <option value="vip">VIP</option>
-                <option value="admin">ADMIN</option>
-              </select>
-              <button type="submit" class="btn-admin-add">+ Agregar</button>
+        <div class="account-settings-box" id="account-settings-box" hidden>
+          <button type="button" class="btn-settings-toggle" id="btn-toggle-settings">Ajustes de cuenta</button>
+          <div class="account-settings-panel" id="account-settings-panel" hidden>
+            <form class="settings-form" id="form-change-username">
+              <label for="new-username-input">Cambiar nombre de usuario</label>
+              <div class="settings-row">
+                <input type="text" id="new-username-input" minlength="3" maxlength="24" required>
+                <button type="submit" class="btn-settings-save">Guardar</button>
+              </div>
             </form>
-            <p id="admin-msg" class="admin-msg" hidden></p>
-
-            <input type="search" id="admin-search" class="admin-search" placeholder="Buscar por @usuario...">
-            <div id="admin-users-list" class="admin-users-list"></div>
-          </div>
-
-          <div id="admin-panel-visits" class="admin-panel" hidden>
-            <div class="visits-summary">
-              <span>Total histórico:</span>
-              <strong id="visits-total">0</strong>
-            </div>
-            <div id="visits-chart" class="visits-chart"></div>
-            <div class="visits-recent-title">Últimas visitas</div>
-            <div id="visits-recent-list" class="visits-recent-list"></div>
+            <form class="settings-form" id="form-change-password">
+              <label for="current-pass-input">Cambiar contraseña</label>
+              <input type="password" id="current-pass-input" placeholder="Contraseña actual" required>
+              <input type="password" id="new-pass-input" placeholder="Nueva contraseña (6+, 1 mayús, 1 núm)" required>
+              <button type="submit" class="btn-settings-save">Actualizar contraseña</button>
+            </form>
+            <p class="settings-msg" id="settings-msg" hidden></p>
           </div>
         </div>
+
+        <button type="button" class="btn-admin-toggle" id="btn-abrir-admin" hidden>Abrir Panel de Administración</button>
+
+        <p>Historial de compras y licencias de Bot R.</p>
+        <div id="historial-lista" class="historial-lista"></div>
 
         <div class="acciones">
           <button type="button" class="btn-sec" id="btn-logout">Cerrar sesión</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL INDEPENDIENTE PANEL DE ADMINISTRACIÓN -->
+  <div class="modal-backdrop" id="modal-admin" hidden>
+    <div class="modal-card modal-card-admin" role="dialog" aria-modal="true" aria-labelledby="modal-admin-titulo">
+      <button type="button" class="modal-cerrar" id="cerrar-modal-admin" aria-label="Cerrar">×</button>
+
+      <div class="admin-modal-header">
+        <div>
+          <span class="etiqueta-sm">CDR ADMIN</span>
+          <h3 id="modal-admin-titulo">PANEL DE ADMINISTRACIÓN</h3>
+        </div>
+        <div class="admin-tabs admin-tabs-modal" role="tablist">
+          <button type="button" class="admin-tab activa" id="tab-admin-users">Usuarios</button>
+          <button type="button" class="admin-tab" id="tab-admin-visits">Visitas &amp; Flujo</button>
+          <button type="button" class="admin-tab" id="tab-admin-prices">Precios</button>
+          <button type="button" class="admin-tab" id="tab-admin-logs">Registro</button>
+        </div>
+      </div>
+
+      <!-- Pestaña Usuarios -->
+      <div class="admin-panel" id="admin-panel-users">
+        <form class="admin-add-form admin-add-form-wide" id="admin-add-user-form">
+          <input type="text" id="admin-new-user" placeholder="@usuario nuevo" minlength="3" maxlength="24" required>
+          <input type="password" id="admin-new-pass" placeholder="Clave (min 6)" minlength="6" required>
+          <select id="admin-new-role" aria-label="Rol">
+            <option value="common">COMÚN</option>
+            <option value="vip">VIP</option>
+            <option value="admin">ADMIN</option>
+          </select>
+          <button type="submit" class="btn-admin-add">+ Agregar usuario</button>
+        </form>
+        <p class="admin-msg" id="admin-msg" hidden></p>
+        <input type="search" class="admin-search" id="admin-search" placeholder="Buscar por @usuario...">
+        <div class="admin-users-list admin-users-list-wide" id="admin-users-list"></div>
+      </div>
+
+      <!-- Pestaña Visitas & Flujo (4 KPIs + 2 columnas) -->
+      <div class="admin-panel" id="admin-panel-visits" hidden>
+        <div class="visits-toolbar">
+          <span id="visits-range-label" class="visits-range-label">Cargando rango...</span>
+          <div class="visits-controls">
+            <div class="visits-range-btns" role="group" aria-label="Rango de días">
+              <button type="button" class="visits-pill is-active" data-days="7" id="btn-visits-7">7 días</button>
+              <button type="button" class="visits-pill" data-days="30" id="btn-visits-30">30 días</button>
+            </div>
+            <button type="button" class="visits-export-btn" id="btn-visits-csv">Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="visits-kpis-4">
+          <div class="visit-kpi-card is-highlight">
+            <span class="visit-kpi-lbl">Hoy (en curso)</span>
+            <strong id="visits-today">0</strong>
+            <span class="visit-kpi-sub" id="visits-today-sub">Ayer: 0 en todo el día</span>
+          </div>
+          <div class="visit-kpi-card">
+            <span class="visit-kpi-lbl" id="visits-period-lbl">Últimos 7 días</span>
+            <strong id="visits-week">0</strong>
+            <span class="visit-kpi-sub" id="visits-week-sub">Promedio: 0 por día</span>
+          </div>
+          <div class="visit-kpi-card">
+            <span class="visit-kpi-lbl">Pico diario</span>
+            <strong id="visits-peak">0</strong>
+            <span class="visit-kpi-sub" id="visits-peak-sub">—</span>
+          </div>
+          <div class="visit-kpi-card">
+            <span class="visit-kpi-lbl">Total histórico</span>
+            <strong id="visits-total">0</strong>
+            <span class="visit-kpi-sub" id="visits-total-sub">Días con visitas: 0</span>
+          </div>
+        </div>
+
+        <div class="visits-split">
+          <section class="visits-card visits-card-chart">
+            <h4 class="visits-card-title">Visitas por día</h4>
+            <div class="visits-chart-flow" id="visits-chart"></div>
+          </section>
+
+          <section class="visits-card visits-card-list">
+            <div class="visits-list-head">
+              <h4 class="visits-card-title" id="visits-recent-title">Últimas visitas</h4>
+              <span class="visits-list-sub" id="visits-recent-sub">0 usuarios · 0 invitados</span>
+            </div>
+            <div class="visits-recent-list" id="visits-recent-list"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Pestaña Precios -->
+      <div class="admin-panel" id="admin-panel-prices" hidden>
+        <p class="admin-msg" id="admin-prices-msg" hidden></p>
+        <div class="admin-users-list admin-users-list-wide" id="admin-prices-list"></div>
+      </div>
+
+      <!-- Pestaña Registro -->
+      <div class="admin-panel" id="admin-panel-logs" hidden>
+        <div class="visits-recent-list visits-recent-list-wide" id="admin-logs-list"></div>
       </div>
     </div>
   </div>

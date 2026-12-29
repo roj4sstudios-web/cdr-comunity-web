@@ -8,12 +8,19 @@
   const perfilAvatar = document.getElementById("perfil-avatar");
 
   const perfilBanner = document.getElementById("perfil-banner");
-  const lblCambiarBanner = document.getElementById("lbl-cambiar-banner");
   const inputBannerFile = document.getElementById("input-banner-file");
-  const btnGuardarBanner = document.getElementById("btn-guardar-banner");
-  const btnCancelarBanner = document.getElementById("btn-cancelar-banner");
   const btnQuitarBanner = document.getElementById("btn-quitar-banner");
   const bannerMsg = document.getElementById("banner-msg");
+
+  const perfilBioView = document.getElementById("perfil-bio-view");
+  const perfilBioText = document.getElementById("perfil-bio-text");
+  const btnEditBio = document.getElementById("btn-edit-bio");
+  const perfilBioEditor = document.getElementById("perfil-bio-editor");
+  const perfilBioInput = document.getElementById("perfil-bio-input");
+  const perfilBioCount = document.getElementById("perfil-bio-count");
+  const btnCancelBio = document.getElementById("btn-cancel-bio");
+  const btnSaveBio = document.getElementById("btn-save-bio");
+  const bioMsg = document.getElementById("bio-msg");
 
   const accountSettingsBox = document.getElementById("account-settings-box");
   const btnToggleSettings = document.getElementById("btn-toggle-settings");
@@ -39,16 +46,20 @@
   const vipProgressFill = document.getElementById("vip-progress-fill");
 
   const btnAbrirAdmin = document.getElementById("btn-abrir-admin");
-  const perfilContenidoNormal = document.getElementById("perfil-contenido-normal");
-  const vistaAdmin = document.getElementById("vista-admin");
-  const btnVolverPerfil = document.getElementById("btn-volver-perfil");
+  const modalAdmin = document.getElementById("modal-admin");
+  const cerrarModalAdmin = document.getElementById("cerrar-modal-admin");
   const adminSearch = document.getElementById("admin-search");
   const adminUsersList = document.getElementById("admin-users-list");
 
   const tabAdminUsers = document.getElementById("tab-admin-users");
   const tabAdminVisits = document.getElementById("tab-admin-visits");
+  const tabAdminPrices = document.getElementById("tab-admin-prices");
+  const tabAdminLogs = document.getElementById("tab-admin-logs");
+
   const adminPanelUsers = document.getElementById("admin-panel-users");
   const adminPanelVisits = document.getElementById("admin-panel-visits");
+  const adminPanelPrices = document.getElementById("admin-panel-prices");
+  const adminPanelLogs = document.getElementById("admin-panel-logs");
 
   const adminAddForm = document.getElementById("admin-add-user-form");
   const adminNewUser = document.getElementById("admin-new-user");
@@ -56,8 +67,27 @@
   const adminNewRole = document.getElementById("admin-new-role");
   const adminMsg = document.getElementById("admin-msg");
 
+  const adminPricesList = document.getElementById("admin-prices-list");
+  const adminPricesMsg = document.getElementById("admin-prices-msg");
+  const adminLogsList = document.getElementById("admin-logs-list");
+
+  const visitsRangeLabel = document.getElementById("visits-range-label");
+  const btnVisits7 = document.getElementById("btn-visits-7");
+  const btnVisits30 = document.getElementById("btn-visits-30");
+  const btnVisitsCsv = document.getElementById("btn-visits-csv");
+
+  const visitsToday = document.getElementById("visits-today");
+  const visitsTodaySub = document.getElementById("visits-today-sub");
+  const visitsPeriodLbl = document.getElementById("visits-period-lbl");
+  const visitsWeek = document.getElementById("visits-week");
+  const visitsWeekSub = document.getElementById("visits-week-sub");
+  const visitsPeak = document.getElementById("visits-peak");
+  const visitsPeakSub = document.getElementById("visits-peak-sub");
   const visitsTotal = document.getElementById("visits-total");
+  const visitsTotalSub = document.getElementById("visits-total-sub");
   const visitsChart = document.getElementById("visits-chart");
+  const visitsRecentTitle = document.getElementById("visits-recent-title");
+  const visitsRecentSub = document.getElementById("visits-recent-sub");
   const visitsRecentList = document.getElementById("visits-recent-list");
 
   const historialLista = document.getElementById("historial-lista");
@@ -79,13 +109,39 @@
 
   const ADMIN_USERS_API = `${apiBase}/api/admin/users`;
   const ADMIN_VISITS_API = `${apiBase}/api/admin/visits`;
+  const ADMIN_PRICES_API = `${apiBase}/api/admin/prices`;
+  const ADMIN_LOGS_API = `${apiBase}/api/admin/audit-log`;
+  const PUBLIC_PRICES_API = `${apiBase}/api/prices`;
   const VISITS_TRACK_API = `${apiBase}/api/visits/track`;
 
   let mode = "login";
   let currentToken = localStorage.getItem(TOKEN_KEY) || "";
   let currentUser = null;
-  let pendingBannerDataUrl = "";
   let cacheUsuariosAdmin = [];
+  let cacheVisitasData = null;
+  let rangoVisitasActual = 7;
+
+  function esStaff(user) {
+    return user && ["admin", "owner"].includes(user.role);
+  }
+
+  function esOwner(user) {
+    return Boolean(user && (user.is_owner || user.role === "owner"));
+  }
+
+  function bindSafeBackdropClose(backdropEl, onClose) {
+    if (!backdropEl) return;
+    let startedOnBackdrop = false;
+    backdropEl.addEventListener("mousedown", (e) => {
+      startedOnBackdrop = e.target === backdropEl;
+    });
+    backdropEl.addEventListener("click", (e) => {
+      if (startedOnBackdrop && e.target === backdropEl) {
+        onClose();
+      }
+      startedOnBackdrop = false;
+    });
+  }
 
   function getHeaders() {
     return currentToken ? { Authorization: `Bearer ${currentToken}` } : {};
@@ -106,7 +162,7 @@
         perfilBanner.classList.remove("has-banner");
       }
     }
-    if (btnQuitarBanner && !pendingBannerDataUrl) {
+    if (btnQuitarBanner) {
       btnQuitarBanner.hidden = !currentUser?.banner_url;
     }
   }
@@ -118,13 +174,21 @@
     bannerMsg.hidden = !texto;
   }
 
-  function mostrarBotonesPreview(activo) {
-    if (lblCambiarBanner) lblCambiarBanner.hidden = activo;
-    if (btnGuardarBanner) btnGuardarBanner.hidden = !activo;
-    if (btnCancelarBanner) btnCancelarBanner.hidden = !activo;
-    if (btnQuitarBanner) {
-      btnQuitarBanner.hidden = activo || !currentUser?.banner_url;
+  function renderBioPerfil() {
+    const bio = (currentUser?.bio || "").trim();
+    if (perfilBioText) {
+      perfilBioText.textContent = bio || "Sin descripción aún.";
+      perfilBioText.classList.toggle("is-empty", !bio);
     }
+    if (perfilBioInput) perfilBioInput.value = bio;
+    if (perfilBioCount) perfilBioCount.textContent = `${bio.length} / 200`;
+  }
+
+  function mostrarMsgBio(texto, esError = false) {
+    if (!bioMsg) return;
+    bioMsg.textContent = texto;
+    bioMsg.classList.toggle("is-error", esError);
+    bioMsg.hidden = !texto;
   }
 
   function mostrarMsgSettings(texto, esError = false) {
@@ -140,7 +204,10 @@
     const purchases = Number(user.purchases || 0);
 
     perfilBadge.className = "user-badge";
-    if (role === "admin") {
+    if (role === "owner") {
+      perfilBadge.textContent = "👑 OWNER";
+      perfilBadge.classList.add("badge-owner");
+    } else if (role === "admin") {
       perfilBadge.textContent = "ADMIN";
       perfilBadge.classList.add("badge-admin");
     } else if (role === "vip") {
@@ -163,7 +230,16 @@
     }
 
     if (btnAbrirAdmin) {
-      btnAbrirAdmin.hidden = user.role !== "admin";
+      btnAbrirAdmin.hidden = !esStaff(user);
+    }
+
+    // Mostrar la pestaña Precios exclusivamente al Dueño (Owner)
+    const owner = esOwner(user);
+    if (tabAdminPrices) {
+      tabAdminPrices.hidden = !owner;
+    }
+    if (!owner && adminPanelPrices) {
+      adminPanelPrices.hidden = true;
     }
   }
 
@@ -174,9 +250,10 @@
     actualizarAvatares();
     if (currentUser) {
       aplicarBadgeYProgreso(currentUser);
+      renderBioPerfil();
     }
     if (typeof onAuthChange === "function") {
-      onAuthChange({ user: currentUser, headers: getHeaders() });
+      onAuthChange({ token: currentToken, user: currentUser, headers: getHeaders() });
     }
   }
 
@@ -184,12 +261,19 @@
     if (modalAuth) modalAuth.hidden = true;
   }
 
+  function cerrarAdminModal() {
+    if (modalAdmin) modalAdmin.hidden = true;
+  }
+
   function mostrarVistaPerfil() {
     if (vistaAuth) vistaAuth.hidden = true;
     if (vistaPerfil) vistaPerfil.hidden = false;
-    if (vistaAdmin) vistaAdmin.hidden = true;
-    if (perfilContenidoNormal) perfilContenidoNormal.hidden = false;
     if (perfilNombre && currentUser) perfilNombre.textContent = `@${currentUser.username}`;
+
+    if (perfilBioView) perfilBioView.hidden = false;
+    if (perfilBioEditor) perfilBioEditor.hidden = true;
+    mostrarMsgBio("");
+    renderBioPerfil();
 
     if (accountSettingsBox) {
       accountSettingsBox.hidden = Boolean(currentUser?.discord_id);
@@ -200,8 +284,6 @@
       newUsernameInput.value = currentUser.username || "";
     }
 
-    pendingBannerDataUrl = "";
-    mostrarBotonesPreview(false);
     mostrarMsgBanner("");
     actualizarAvatares();
     aplicarBadgeYProgreso(currentUser);
@@ -259,6 +341,28 @@
     setTimeout(() => { adminMsg.hidden = true; }, 3500);
   }
 
+  function mostrarMsgPrecios(texto, esError = false) {
+    if (!adminPricesMsg) return;
+    adminPricesMsg.hidden = false;
+    adminPricesMsg.textContent = texto;
+    adminPricesMsg.style.color = esError ? "#ff6b6b" : "#4ade80";
+    setTimeout(() => { adminPricesMsg.hidden = true; }, 3500);
+  }
+
+  function activarTabAdmin(activa) {
+    const tabs = [
+      [tabAdminUsers, adminPanelUsers],
+      [tabAdminVisits, adminPanelVisits],
+      [tabAdminPrices, adminPanelPrices],
+      [tabAdminLogs, adminPanelLogs]
+    ];
+    for (const [btn, panel] of tabs) {
+      const isAct = btn === activa;
+      btn?.classList.toggle("activa", isAct);
+      if (panel) panel.hidden = !isAct;
+    }
+  }
+
   async function cargarHistorial() {
     if (!historialLista || !currentToken) return;
     historialLista.innerHTML = `<p class="admin-empty">Cargando historial...</p>`;
@@ -299,40 +403,62 @@
     }
 
     adminUsersList.innerHTML = filtrados
-      .map(
-        (u) => `
+      .map((u) => {
+        const avatar = u.avatar_url || DEFAULT_AVATAR;
+        const role = u.role || "common";
+        const isOwner = Boolean(u.is_owner || role === "owner");
+
+        const controlsHtml = isOwner
+          ? `<span class="owner-locked-pill" title="Cuenta protegida del Dueño">👑 OWNER · PROTEGIDO</span>`
+          : `
+          <div class="role-pills" role="group" aria-label="Rol de @${u.username}">
+            <button type="button" class="role-pill ${role === "common" ? "is-active is-common" : ""}" data-user-id="${u.id}" data-role="common">COMÚN</button>
+            <button type="button" class="role-pill ${role === "vip" ? "is-active is-vip" : ""}" data-user-id="${u.id}" data-role="vip">VIP</button>
+            <button type="button" class="role-pill ${role === "admin" ? "is-active is-admin" : ""}" data-user-id="${u.id}" data-role="admin">ADMIN</button>
+          </div>
+          <button type="button" class="btn-admin-del" data-user-id="${u.id}" data-username="${u.username}" title="Eliminar usuario" aria-label="Eliminar a @${u.username}">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+          </button>`;
+
+        return `
       <div class="admin-user-row">
-        <div class="admin-user-info">
-          <strong>@${u.username}</strong>
-          <span>${u.purchases} compra(s)</span>
+        <div class="admin-user-left">
+          <img src="${avatar}" alt="" class="admin-user-avatar">
+          <div class="admin-user-info">
+            <strong>@${u.username}</strong>
+            <span>${u.purchases || 0} compra(s)</span>
+          </div>
         </div>
         <div class="admin-user-actions">
-          <select class="admin-role-select" data-user-id="${u.id}">
-            <option value="common" ${u.role === "common" ? "selected" : ""}>CLIENTE COMÚN</option>
-            <option value="vip" ${u.role === "vip" ? "selected" : ""}>VIP</option>
-            <option value="admin" ${u.role === "admin" ? "selected" : ""}>ADMIN</option>
-          </select>
-          <button type="button" class="btn-admin-del" data-user-id="${u.id}" data-username="${u.username}" title="Eliminar usuario">🗑</button>
+          ${controlsHtml}
         </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join("");
 
-    adminUsersList.querySelectorAll(".admin-role-select").forEach((sel) => {
-      sel.addEventListener("change", async () => {
-        const targetId = sel.dataset.userId;
-        const newRole = sel.value;
-        sel.disabled = true;
+    adminUsersList.querySelectorAll(".role-pill").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const targetId = btn.dataset.userId;
+        const newRole = btn.dataset.role;
+        const item = cacheUsuariosAdmin.find((x) => String(x.id) === String(targetId));
+        if (!item || item.role === newRole) return;
+
+        btn.disabled = true;
         try {
           const res = await fetch(`${ADMIN_USERS_API}/${targetId}/role`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json", ...getHeaders() },
             body: JSON.stringify({ role: newRole })
           });
-          if (!res.ok) throw new Error("error");
-          const item = cacheUsuariosAdmin.find((x) => x.id === targetId);
-          if (item) item.role = newRole;
-          if (currentUser && currentUser.id === targetId) {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "No se pudo actualizar el rol.");
+          item.role = newRole;
+          if (currentUser && String(currentUser.id) === String(targetId)) {
             currentUser.role = newRole;
             currentUser.effective_role =
               newRole === "common" && Number(currentUser.purchases || 0) >= 3
@@ -340,11 +466,11 @@
                 : newRole;
             aplicarBadgeYProgreso(currentUser);
           }
-          mostrarMsgAdmin("Rol actualizado.");
-        } catch {
-          mostrarMsgAdmin("No se pudo actualizar el rol.", true);
-        } finally {
-          sel.disabled = false;
+          renderListaAdmin(adminSearch?.value || "");
+          mostrarMsgAdmin(`Rol de @${item.username} actualizado a ${newRole.toUpperCase()}.`);
+        } catch (err) {
+          mostrarMsgAdmin(err.message || "No se pudo actualizar el rol.", true);
+          btn.disabled = false;
         }
       });
     });
@@ -362,7 +488,7 @@
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || "Error al eliminar.");
-          cacheUsuariosAdmin = cacheUsuariosAdmin.filter((x) => x.id !== targetId);
+          cacheUsuariosAdmin = cacheUsuariosAdmin.filter((x) => String(x.id) !== String(targetId));
           renderListaAdmin(adminSearch?.value || "");
           mostrarMsgAdmin(`Usuario @${uname} eliminado.`);
         } catch (err) {
@@ -396,77 +522,327 @@
     }
   });
 
+  function renderVisitasPanel(data, rangoDias = 7) {
+    if (!visitsChart || !visitsRecentList) return;
+    const daysRaw = data?.days || [];
+    const days = rangoDias === 7 ? daysRaw.slice(-7) : daysRaw;
+
+    if (visitsRangeLabel && days.length) {
+      const parseLocal = (iso) => new Date(`${iso}T12:00:00`);
+      const dIni = parseLocal(days[0].date);
+      const dFin = parseLocal(days[days.length - 1].date);
+      const mesFin = dFin.toLocaleDateString("es-DO", { month: "long" });
+      const anioFin = dFin.getFullYear();
+      visitsRangeLabel.textContent = `Del ${dIni.getDate()} al ${dFin.getDate()} de ${mesFin} de ${anioFin}`;
+    }
+
+    const totalPeriodo = days.reduce((acc, d) => acc + (Number(d.count) || 0), 0);
+    const avg = days.length ? Math.round(totalPeriodo / days.length) : 0;
+    const diasConVisitas = days.filter((d) => Number(d.count) > 0).length;
+
+    const todayItem = days[days.length - 1] || { count: 0 };
+    const yesterdayItem = days.length >= 2 ? days[days.length - 2] : { count: 0 };
+
+    let peakItem = days[0] || { count: 0, date: "" };
+    for (const d of days) {
+      if ((Number(d.count) || 0) >= (Number(peakItem.count) || 0)) {
+        peakItem = d;
+      }
+    }
+    const peakDateFmt = peakItem.date
+      ? new Date(`${peakItem.date}T12:00:00`).toLocaleDateString("es-DO", {
+          weekday: "long",
+          day: "numeric",
+          month: "short"
+        })
+      : "—";
+
+    if (visitsToday) visitsToday.textContent = String(Number(todayItem.count) || 0);
+    if (visitsTodaySub) visitsTodaySub.textContent = `Ayer: ${Number(yesterdayItem.count) || 0} en todo el día`;
+    if (visitsPeriodLbl) visitsPeriodLbl.textContent = `Últimos ${days.length || rangoDias} días`;
+    if (visitsWeek) visitsWeek.textContent = String(totalPeriodo);
+    if (visitsWeekSub) visitsWeekSub.textContent = `Promedio: ${avg} por día`;
+    if (visitsPeak) visitsPeak.textContent = String(Number(peakItem.count) || 0);
+    if (visitsPeakSub) visitsPeakSub.textContent = peakDateFmt.charAt(0).toUpperCase() + peakDateFmt.slice(1);
+    if (visitsTotal) visitsTotal.textContent = String(data.total || totalPeriodo);
+    if (visitsTotalSub) visitsTotalSub.textContent = `Días con visitas esta semana: ${diasConVisitas}`;
+
+    const maxRaw = Math.max(1, ...days.map((d) => Number(d.count) || 0));
+    const maxVal = Math.ceil(maxRaw / 4) * 4 || 4;
+    const midVal = Math.round(maxVal / 2);
+
+    const W = 620;
+    const H = 250;
+    const padL = 36;
+    const padR = 26;
+    const padT = 28;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const pts = days.map((d, i) => {
+      const x = days.length > 1 ? padL + (i / (days.length - 1)) * plotW : W / 2;
+      const count = Number(d.count) || 0;
+      const y = padT + plotH - (count / maxVal) * plotH;
+      const isToday = i === days.length - 1;
+      const dObj = d.date ? new Date(`${d.date}T12:00:00`) : null;
+      const shortLbl = isToday && dObj
+        ? `hoy ${dObj.getDate()}`
+        : String(d.label || "").replace(",", "");
+      return { x, y, count, shortLbl, fullLbl: d.label || d.date, isToday };
+    });
+
+    const linePath = pts
+      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(" ");
+
+    const avgY = (padT + plotH - (avg / maxVal) * plotH).toFixed(1);
+
+    const gridLines = [
+      { v: 0, y: padT + plotH },
+      { v: midVal, y: padT + plotH / 2 },
+      { v: maxVal, y: padT }
+    ]
+      .map(
+        (g) => `
+        <line x1="${padL}" y1="${g.y.toFixed(1)}" x2="${W - padR}" y2="${g.y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1"/>
+        <text x="${padL - 10}" y="${(g.y + 4).toFixed(1)}" text-anchor="end" fill="currentColor" fill-opacity="0.55" font-size="11">${g.v}</text>`
+      )
+      .join("");
+
+    const avgLine = `
+      <line x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}" stroke="currentColor" stroke-opacity="0.4" stroke-dasharray="5 5" stroke-width="1.2"/>
+      <text x="${padL + 2}" y="${(Number(avgY) - 7).toFixed(1)}" fill="currentColor" fill-opacity="0.65" font-size="11">Promedio: ${avg}</text>`;
+
+    const dots = pts
+      .map((p) => {
+        const fillColor = p.isToday ? "var(--card)" : "#e83e66";
+        const strokeColor = "#141414";
+        return `
+          <g class="flow-dot" data-label="${p.fullLbl}" data-count="${p.count}" data-x="${p.x.toFixed(1)}" data-y="${p.y.toFixed(1)}">
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="14" fill="transparent"/>
+            <circle class="flow-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="12" fill="#e83e66"/>
+            <circle class="flow-circle" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="${fillColor}" stroke="${strokeColor}" stroke-width="2"/>
+            <text class="flow-val" x="${p.x.toFixed(1)}" y="${(p.y - 12).toFixed(1)}" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">${p.count}</text>
+            <text x="${p.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11">${p.shortLbl}</text>
+          </g>`;
+      })
+      .join("");
+
+    visitsChart.innerHTML = `
+      <div class="flow-tooltip" id="flow-tooltip"></div>
+      <svg viewBox="0 0 ${W} ${H}" class="visits-flow-svg" role="img" aria-label="Visitas por día">
+        ${gridLines}
+        ${avgLine}
+        ${linePath ? `<path d="${linePath}" fill="none" stroke="#e83e66" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+        ${dots}
+      </svg>
+    `;
+
+    const tooltip = visitsChart.querySelector("#flow-tooltip");
+    const svg = visitsChart.querySelector("svg");
+    visitsChart.querySelectorAll(".flow-dot").forEach((g) => {
+      g.addEventListener("mouseenter", () => {
+        if (!tooltip || !svg) return;
+        const rect = svg.getBoundingClientRect();
+        if (rect.width === 0) return;
+        const xPct = (Number(g.dataset.x) / W) * 100;
+        const yPct = (Number(g.dataset.y) / H) * 100;
+        const cnt = Number(g.dataset.count) || 0;
+        tooltip.textContent = `${g.dataset.label}: ${cnt} ${cnt === 1 ? "visita" : "visitas"}`;
+        tooltip.style.left = `${xPct}%`;
+        tooltip.style.top = `${yPct}%`;
+        tooltip.classList.add("is-visible");
+      });
+      g.addEventListener("mouseleave", () => {
+        tooltip?.classList.remove("is-visible");
+      });
+    });
+
+    const recent = data.recent || [];
+    const usersCount = recent.filter((v) => Boolean(v.username)).length;
+    const guestsCount = recent.length - usersCount;
+
+    if (visitsRecentTitle) visitsRecentTitle.textContent = `Últimas ${recent.length} visitas`;
+    if (visitsRecentSub) {
+      visitsRecentSub.textContent = `${usersCount} ${usersCount === 1 ? "usuario" : "usuarios"} · ${guestsCount} ${guestsCount === 1 ? "invitado" : "invitados"}`;
+    }
+
+    if (!recent.length) {
+      visitsRecentList.innerHTML = `<span class="admin-empty">Aún no hay visitas registradas.</span>`;
+      return;
+    }
+
+    visitsRecentList.innerHTML = recent
+      .map((v) => {
+        const hora = new Date(v.created_at).toLocaleString("es-DO", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        const quien = v.username
+          ? `<strong>@${v.username}</strong>`
+          : `<span class="visit-guest">Invitado</span>`;
+        return `
+          <div class="visit-row-clean">
+            ${quien}
+            <span class="visit-time">${hora}</span>
+          </div>`;
+      })
+      .join("");
+  }
+
   async function cargarVisitasAdmin() {
     if (!visitsChart || !visitsRecentList) return;
-    visitsChart.innerHTML = `<span class="admin-empty">Cargando gráfico...</span>`;
+    visitsChart.innerHTML = `<span class="admin-empty">Cargando flujo de visitas...</span>`;
     try {
       const res = await fetch(ADMIN_VISITS_API, { headers: getHeaders() });
       const data = await res.json().catch(() => ({}));
-      if (visitsTotal) visitsTotal.textContent = String(data.total || 0);
+      cacheVisitasData = data;
+      renderVisitasPanel(data, rangoVisitasActual);
+    } catch {
+      visitsChart.innerHTML = `<span class="admin-empty">Error al cargar el flujo de visitas.</span>`;
+    }
+  }
 
-      const days = data.days || [];
-      const maxVal = Math.max(1, ...days.map((d) => d.count));
+  btnVisits7?.addEventListener("click", () => {
+    rangoVisitasActual = 7;
+    btnVisits7.classList.add("is-active");
+    btnVisits30?.classList.remove("is-active");
+    if (cacheVisitasData) renderVisitasPanel(cacheVisitasData, 7);
+  });
 
-      visitsChart.innerHTML = days
-        .map((d) => {
-          const pct = Math.max(4, Math.round((d.count / maxVal) * 100));
-          return `
-            <div class="visit-col" title="${d.label}: ${d.count} visitas">
-              <span class="visit-num">${d.count}</span>
-              <div class="visit-bar-track">
-                <div class="visit-bar-fill" style="height:${pct}%"></div>
-              </div>
-              <span class="visit-lbl">${d.label.split(" ")[0]}</span>
-            </div>`;
-        })
-        .join("");
+  btnVisits30?.addEventListener("click", () => {
+    rangoVisitasActual = 30;
+    btnVisits30.classList.add("is-active");
+    btnVisits7?.classList.remove("is-active");
+    if (cacheVisitasData) renderVisitasPanel(cacheVisitasData, 30);
+  });
 
-      const recent = data.recent || [];
-      if (!recent.length) {
-        visitsRecentList.innerHTML = `<span class="admin-empty">Aún no hay visitas registradas.</span>`;
+  btnVisitsCsv?.addEventListener("click", () => {
+    if (!cacheVisitasData?.days?.length) return;
+    const rows = [["Fecha", "Etiqueta", "Visitas"]];
+    for (const d of cacheVisitasData.days) {
+      rows.push([d.date, `"${String(d.label || "").replace(/"/g, '""')}"`, d.count]);
+    }
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `visitas-cdr-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  async function cargarPreciosAdmin() {
+    if (!adminPricesList) return;
+    if (!esOwner(currentUser)) {
+      adminPricesList.innerHTML = `<span class="admin-empty">Solo el Dueño (Owner) puede modificar los precios.</span>`;
+      return;
+    }
+    adminPricesList.innerHTML = `<span class="admin-empty">Cargando precios...</span>`;
+    try {
+      const res = await fetch(PUBLIC_PRICES_API);
+      const data = await res.json().catch(() => ({}));
+      const items = Object.values(data.prices || {});
+      adminPricesList.innerHTML = items.map((p) => `
+        <div class="admin-user-row">
+          <div class="admin-user-info">
+            <strong>${p.label}</strong>
+            <span>Último cambio: ${p.updated_by || "sistema"}</span>
+          </div>
+          <div class="admin-user-actions">
+            <input type="number" step="0.5" min="1" class="admin-price-input" data-plan="${p.plan_code}" value="${p.amount_usd}" style="width:80px;padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);">
+            <button type="button" class="btn-admin-add btn-save-price" data-plan="${p.plan_code}">Guardar</button>
+          </div>
+        </div>
+      `).join("");
+
+      adminPricesList.querySelectorAll(".btn-save-price").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const plan = btn.dataset.plan;
+          const input = adminPricesList.querySelector(`.admin-price-input[data-plan="${plan}"]`);
+          const val = Number(input?.value);
+          btn.disabled = true;
+          try {
+            const res = await fetch(`${ADMIN_PRICES_API}/${plan}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", ...getHeaders() },
+              body: JSON.stringify({ amount_usd: val })
+            });
+            const out = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(out.error || "Error al guardar.");
+            mostrarMsgPrecios(`Precio de "${out.price.label}" actualizado a $${out.price.amount_usd} USD.`);
+            window.dispatchEvent(new CustomEvent("cdr:prices-updated"));
+          } catch (err) {
+            mostrarMsgPrecios(err.message || "No se pudo actualizar.", true);
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+    } catch {
+      adminPricesList.innerHTML = `<span class="admin-empty">Error al cargar precios.</span>`;
+    }
+  }
+
+  async function cargarLogsAdmin() {
+    if (!adminLogsList) return;
+    adminLogsList.innerHTML = `<span class="admin-empty">Cargando registro...</span>`;
+    try {
+      const res = await fetch(ADMIN_LOGS_API, { headers: getHeaders() });
+      const data = await res.json().catch(() => ({}));
+      const logs = data.logs || [];
+      if (!logs.length) {
+        adminLogsList.innerHTML = `<span class="admin-empty">Aún no hay cambios registrados.</span>`;
         return;
       }
-      visitsRecentList.innerHTML = recent
-        .map((v) => {
-          const hora = new Date(v.created_at).toLocaleString("es-DO", {
-            month: "short",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit"
-          });
-          const quien = v.username ? `<strong>@${v.username}</strong>` : `<span class="visit-guest">Invitado</span>`;
-          return `
-            <div class="visit-row">
-              ${quien}
-              <span class="visit-time">${hora}</span>
-            </div>`;
-        })
-        .join("");
+      adminLogsList.innerHTML = logs.map((l) => {
+        const fecha = new Date(l.created_at).toLocaleString("es-DO", {
+          day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+        return `
+          <div class="visit-row-clean" style="flex-direction:column;align-items:flex-start;gap:3px;">
+            <div style="display:flex;justify-content:space-between;width:100%;">
+              <strong>@${l.admin_username} · ${l.action}</strong>
+              <span class="visit-time">${fecha}</span>
+            </div>
+            <span style="font-size:0.76rem;color:var(--muted);">${l.detail}</span>
+          </div>`;
+      }).join("");
     } catch {
-      visitsChart.innerHTML = `<span class="admin-empty">Error al cargar visitas.</span>`;
+      adminLogsList.innerHTML = `<span class="admin-empty">Error al cargar el registro.</span>`;
     }
   }
 
   tabAdminUsers?.addEventListener("click", () => {
-    tabAdminUsers.classList.add("activa");
-    tabAdminVisits?.classList.remove("activa");
-    if (adminPanelUsers) adminPanelUsers.hidden = false;
-    if (adminPanelVisits) adminPanelVisits.hidden = true;
+    activarTabAdmin(tabAdminUsers);
   });
 
   tabAdminVisits?.addEventListener("click", () => {
-    tabAdminVisits.classList.add("activa");
-    tabAdminUsers?.classList.remove("activa");
-    if (adminPanelUsers) adminPanelUsers.hidden = true;
-    if (adminPanelVisits) adminPanelVisits.hidden = false;
+    activarTabAdmin(tabAdminVisits);
     cargarVisitasAdmin();
   });
 
+  tabAdminPrices?.addEventListener("click", () => {
+    if (!esOwner(currentUser)) return;
+    activarTabAdmin(tabAdminPrices);
+    cargarPreciosAdmin();
+  });
+
+  tabAdminLogs?.addEventListener("click", () => {
+    activarTabAdmin(tabAdminLogs);
+    cargarLogsAdmin();
+  });
+
   btnAbrirAdmin?.addEventListener("click", async () => {
-    if (!vistaAdmin || !perfilContenidoNormal || !adminUsersList) return;
-    perfilContenidoNormal.hidden = true;
-    btnAbrirAdmin.hidden = true;
-    vistaAdmin.hidden = false;
+    if (!modalAdmin || !adminUsersList) return;
+    if (modalAuth) modalAuth.hidden = true;
+    modalAdmin.hidden = false;
+    aplicarBadgeYProgreso(currentUser);
+    activarTabAdmin(tabAdminUsers);
     adminUsersList.innerHTML = `<span class="admin-empty">Cargando usuarios...</span>`;
 
     try {
@@ -479,211 +855,58 @@
     }
   });
 
-  btnVolverPerfil?.addEventListener("click", () => {
-    if (vistaAdmin) vistaAdmin.hidden = true;
-    if (perfilContenidoNormal) perfilContenidoNormal.hidden = false;
-    if (btnAbrirAdmin && currentUser?.role === "admin") btnAbrirAdmin.hidden = false;
-  });
+  cerrarModalAdmin?.addEventListener("click", cerrarAdminModal);
+  bindSafeBackdropClose(modalAdmin, cerrarAdminModal);
 
   adminSearch?.addEventListener("input", () => renderListaAdmin(adminSearch.value));
 
-  btnAbrirPerfil?.addEventListener("click", abrirModal);
-  btnCerrar?.addEventListener("click", cerrarModal);
-  btnLogoCerrar?.addEventListener("click", cerrarModal);
-  modalAuth?.addEventListener("click", (e) => {
-    if (e.target === modalAuth) cerrarModal();
-  });
-
-  tabLogin?.addEventListener("click", () => setMode("login"));
-  tabRegister?.addEventListener("click", () => setMode("register"));
-  authPass?.addEventListener("input", actualizarMedidorPass);
-
-  togglePass?.addEventListener("click", () => {
-    if (!authPass) return;
-    const isPass = authPass.type === "password";
-    authPass.type = isPass ? "text" : "password";
-    togglePass.setAttribute("aria-pressed", String(isPass));
-  });
-
-  formAuth?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!avisoAuth) return;
-    avisoAuth.textContent = "Procesando...";
-    const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
-    try {
-      const res = await fetch(`${apiBase}${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: authUser?.value.trim(),
-          password: authPass?.value
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Error de autenticación.");
-      currentToken = data.token;
-      currentUser = data.user;
-      localStorage.setItem(TOKEN_KEY, currentToken);
-      notify();
-      mostrarVistaPerfil();
-    } catch (err) {
-      avisoAuth.textContent = err.message || "No se pudo conectar.";
-    }
-  });
-
-  btnLogout?.addEventListener("click", async () => {
-    try {
-      await fetch(`${apiBase}/api/auth/logout`, { method: "POST", headers: getHeaders() });
-    } catch {}
-    currentToken = "";
-    currentUser = null;
-    pendingBannerDataUrl = "";
-    localStorage.removeItem(TOKEN_KEY);
-    notify();
-    cerrarModal();
-  });
-
-  function trackearVisitaUnaVez() {
-    try {
-      if (sessionStorage.getItem("cdr_visit_tracked")) return;
-      sessionStorage.setItem("cdr_visit_tracked", "1");
-      fetch(VISITS_TRACK_API, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...getHeaders() },
-        body: JSON.stringify({ page: window.location.pathname })
-      }).catch(() => {});
-    } catch {}
-  }
-
-  async function restaurarSesion() {
-    if (!currentToken) {
-      notify();
-      trackearVisitaUnaVez();
-      return;
-    }
-    try {
-      const res = await fetch(`${apiBase}/api/auth/me`, { headers: getHeaders() });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.user) {
-        currentToken = "";
-        currentUser = null;
-        localStorage.removeItem(TOKEN_KEY);
-      } else {
-        currentUser = data.user;
-      }
-    } catch {
-      currentUser = null;
-    }
-    notify();
-    trackearVisitaUnaVez();
-  }
-
-  document.getElementById("btn-discord-auth")?.addEventListener("click", () => {
-    window.location.href = `${apiBase}/api/auth/discord`;
-  });
-  const params = new URLSearchParams(window.location.search);
-  const tokenDiscord = params.get("auth_token");
-  if (tokenDiscord) {
-    currentToken = tokenDiscord;
-    localStorage.setItem(TOKEN_KEY, currentToken);
-    params.delete("auth_token");
-    const q = params.toString();
-    history.replaceState(null, "", window.location.pathname + (q ? `?${q}` : ""));
-  }
-
-  inputBannerFile?.addEventListener("change", () => {
-    const file = inputBannerFile.files?.[0];
-    inputBannerFile.value = "";
-    if (!file || !currentUser) return;
-
-    const isGif = file.type === "image/gif" || /\.gif$/i.test(file.name);
-    const isVipOrAdmin =
-      currentUser.effective_role === "vip" || currentUser.role === "admin";
-
-    if (isGif && !isVipOrAdmin) {
-      mostrarMsgBanner("Solo los usuarios VIP pueden subir fondos animados (.gif).", true);
-      return;
-    }
-
-    const maxBytes = isGif ? 5 * 1024 * 1024 : 3 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      mostrarMsgBanner(
-        isGif ? "El GIF no puede superar los 5 MB." : "La imagen no puede superar los 3 MB.",
-        true
-      );
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      pendingBannerDataUrl = String(reader.result || "");
-      if (perfilBanner) {
-        perfilBanner.style.backgroundImage = `url("${pendingBannerDataUrl}")`;
-        perfilBanner.classList.add("has-banner");
-      }
-      mostrarBotonesPreview(true);
-      mostrarMsgBanner("Vista previa lista. Pulsa «Guardar fondo» para confirmar.");
-    };
-    reader.readAsDataURL(file);
-  });
-
-  btnGuardarBanner?.addEventListener("click", async () => {
-    if (!pendingBannerDataUrl || !currentUser) return;
-    btnGuardarBanner.disabled = true;
-    mostrarMsgBanner("Guardando fondo...");
-
-    try {
-      const res = await fetch(`${apiBase}/api/profile/banner`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...getHeaders() },
-        body: JSON.stringify({ dataUrl: pendingBannerDataUrl })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        mostrarMsgBanner(data.error || "No se pudo guardar el fondo.", true);
-        btnGuardarBanner.disabled = false;
-        return;
-      }
-      currentUser = data.user || { ...currentUser, banner_url: data.banner_url };
-      pendingBannerDataUrl = "";
-      actualizarAvatares();
-      mostrarBotonesPreview(false);
-      mostrarMsgBanner("Fondo guardado.");
-      setTimeout(() => mostrarMsgBanner(""), 2500);
-    } catch {
-      mostrarMsgBanner("Error de conexión al guardar el fondo.", true);
-    } finally {
-      btnGuardarBanner.disabled = false;
-    }
-  });
-
-  btnCancelarBanner?.addEventListener("click", () => {
-    pendingBannerDataUrl = "";
-    actualizarAvatares();
-    mostrarBotonesPreview(false);
-    mostrarMsgBanner("");
-  });
-
-  btnQuitarBanner?.addEventListener("click", async () => {
+  btnEditBio?.addEventListener("click", () => {
     if (!currentUser) return;
-    mostrarMsgBanner("Quitando fondo...");
+    if (perfilBioInput) perfilBioInput.value = currentUser.bio || "";
+    if (perfilBioCount) {
+      perfilBioCount.textContent = `${(perfilBioInput?.value || "").length} / 200`;
+    }
+    if (perfilBioView) perfilBioView.hidden = true;
+    if (perfilBioEditor) perfilBioEditor.hidden = false;
+    mostrarMsgBio("");
+    perfilBioInput?.focus();
+  });
+
+  btnCancelBio?.addEventListener("click", () => {
+    if (perfilBioEditor) perfilBioEditor.hidden = true;
+    if (perfilBioView) perfilBioView.hidden = false;
+    mostrarMsgBio("");
+  });
+
+  perfilBioInput?.addEventListener("input", () => {
+    if (perfilBioCount) perfilBioCount.textContent = `${perfilBioInput.value.length} / 200`;
+  });
+
+  btnSaveBio?.addEventListener("click", async () => {
+    if (!currentUser || !perfilBioInput) return;
+    const bio = perfilBioInput.value.trim();
+    btnSaveBio.disabled = true;
+    mostrarMsgBio("Guardando...");
     try {
-      const res = await fetch(`${apiBase}/api/profile/banner`, {
-        method: "DELETE",
-        headers: getHeaders()
+      const res = await fetch(`${apiBase}/api/profile/bio`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({ bio })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        mostrarMsgBanner(data.error || "No se pudo quitar el fondo.", true);
+        mostrarMsgBio(data.error || "No se pudo guardar la descripción.", true);
         return;
       }
-      currentUser = data.user || { ...currentUser, banner_url: null };
-      pendingBannerDataUrl = "";
-      actualizarAvatares();
-      mostrarBotonesPreview(false);
-      mostrarMsgBanner("");
+      currentUser = data.user || { ...currentUser, bio: data.bio };
+      renderBioPerfil();
+      if (perfilBioEditor) perfilBioEditor.hidden = true;
+      if (perfilBioView) perfilBioView.hidden = false;
+      mostrarMsgBio("");
     } catch {
-      mostrarMsgBanner("Error de conexión.", true);
+      mostrarMsgBio("Error de conexión.", true);
+    } finally {
+      btnSaveBio.disabled = false;
     }
   });
 
@@ -749,6 +972,209 @@
       mostrarMsgSettings("Error de conexión.", true);
     }
   });
+
+  btnAbrirPerfil?.addEventListener("click", abrirModal);
+  btnCerrar?.addEventListener("click", cerrarModal);
+  btnLogoCerrar?.addEventListener("click", cerrarModal);
+  bindSafeBackdropClose(modalAuth, cerrarModal);
+
+  tabLogin?.addEventListener("click", () => setMode("login"));
+  tabRegister?.addEventListener("click", () => setMode("register"));
+  authPass?.addEventListener("input", actualizarMedidorPass);
+
+  togglePass?.addEventListener("click", () => {
+    if (!authPass) return;
+    const isPass = authPass.type === "password";
+    authPass.type = isPass ? "text" : "password";
+    togglePass.setAttribute("aria-pressed", String(isPass));
+  });
+
+  formAuth?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!avisoAuth) return;
+    avisoAuth.textContent = "Procesando...";
+    const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+    try {
+      const res = await fetch(`${apiBase}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: authUser?.value.trim(),
+          password: authPass?.value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Error de autenticación.");
+      currentToken = data.token;
+      currentUser = data.user;
+      localStorage.setItem(TOKEN_KEY, currentToken);
+      notify();
+      mostrarVistaPerfil();
+    } catch (err) {
+      avisoAuth.textContent = err.message || "No se pudo conectar.";
+    }
+  });
+
+  btnLogout?.addEventListener("click", async () => {
+    try {
+      await fetch(`${apiBase}/api/auth/logout`, { method: "POST", headers: getHeaders() });
+    } catch {}
+    currentToken = "";
+    currentUser = null;
+    localStorage.removeItem(TOKEN_KEY);
+    notify();
+    cerrarModal();
+  });
+
+  function trackearVisitaUnaVez() {
+    try {
+      if (sessionStorage.getItem("cdr_visit_tracked")) return;
+      sessionStorage.setItem("cdr_visit_tracked", "1");
+      fetch(VISITS_TRACK_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({ page: window.location.pathname })
+      }).catch(() => {});
+    } catch {}
+  }
+
+  async function restaurarSesion() {
+    if (!currentToken) {
+      notify();
+      trackearVisitaUnaVez();
+      return;
+    }
+    try {
+      const res = await fetch(`${apiBase}/api/auth/me`, { headers: getHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.user) {
+        currentToken = "";
+        currentUser = null;
+        localStorage.removeItem(TOKEN_KEY);
+      } else {
+        currentUser = data.user;
+      }
+    } catch {
+      currentUser = null;
+    }
+    notify();
+    trackearVisitaUnaVez();
+  }
+
+  document.getElementById("btn-discord-auth")?.addEventListener("click", () => {
+    window.location.href = `${apiBase}/api/auth/discord`;
+  });
+  const params = new URLSearchParams(window.location.search);
+  const tokenDiscord = params.get("auth_token");
+  if (tokenDiscord) {
+    currentToken = tokenDiscord;
+    localStorage.setItem(TOKEN_KEY, currentToken);
+    params.delete("auth_token");
+    const q = params.toString();
+    history.replaceState(null, "", window.location.pathname + (q ? `?${q}` : ""));
+  }
+
+  inputBannerFile?.addEventListener("change", async () => {
+    const file = inputBannerFile.files?.[0];
+    inputBannerFile.value = "";
+    if (!file || !currentUser) return;
+
+    const isGif = file.type === "image/gif" || /\.gif$/i.test(file.name);
+    const isVipOrAdmin =
+      currentUser.effective_role === "vip" ||
+      currentUser.role === "admin" ||
+      currentUser.role === "owner";
+
+    if (isGif && !isVipOrAdmin) {
+      mostrarMsgBanner("Solo los usuarios VIP pueden subir fondos animados (.gif).", true);
+      return;
+    }
+
+    const maxBytes = isGif ? 5 * 1024 * 1024 : 3 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      mostrarMsgBanner(
+        isGif ? "El GIF no puede superar los 5 MB." : "La imagen no puede superar los 3 MB.",
+        true
+      );
+      return;
+    }
+
+    mostrarMsgBanner("Subiendo fondo...");
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await fetch(`${apiBase}/api/profile/banner`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...getHeaders() },
+          body: JSON.stringify({ dataUrl: String(reader.result || "") })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          mostrarMsgBanner(data.error || "No se pudo subir el fondo.", true);
+          return;
+        }
+        currentUser = data.user || { ...currentUser, banner_url: data.banner_url };
+        actualizarAvatares();
+        mostrarMsgBanner("Fondo actualizado.");
+        setTimeout(() => mostrarMsgBanner(""), 2500);
+      } catch {
+        mostrarMsgBanner("Error de conexión al subir el fondo.", true);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  btnQuitarBanner?.addEventListener("click", async () => {
+    if (!currentUser) return;
+    mostrarMsgBanner("Quitando fondo...");
+    try {
+      const res = await fetch(`${apiBase}/api/profile/banner`, {
+        method: "DELETE",
+        headers: getHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        mostrarMsgBanner(data.error || "No se pudo quitar el fondo.", true);
+        return;
+      }
+      currentUser = data.user || { ...currentUser, banner_url: null };
+      actualizarAvatares();
+      mostrarMsgBanner("");
+    } catch {
+      mostrarMsgBanner("Error de conexión.", true);
+    }
+  });
+
+  const modalAdminCard = document.querySelector("#modal-admin .modal-card-admin");
+  const ADMIN_SIZE_KEY = "cdr_admin_modal_size";
+
+  if (modalAdminCard && window.matchMedia("(min-width: 769px)").matches) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(ADMIN_SIZE_KEY) || "null");
+      if (saved?.w) modalAdminCard.style.width = `${saved.w}px`;
+      if (saved?.h) modalAdminCard.style.height = `${saved.h}px`;
+    } catch {}
+
+    if ("ResizeObserver" in window) {
+      let resizeTimer;
+      const ro = new ResizeObserver((entries) => {
+        if (modalAdminCard.closest("#modal-admin")?.hidden) return;
+        const rect = entries[0]?.contentRect;
+        if (!rect || rect.width < 300) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          localStorage.setItem(
+            ADMIN_SIZE_KEY,
+            JSON.stringify({
+              w: Math.round(modalAdminCard.offsetWidth),
+              h: Math.round(modalAdminCard.offsetHeight)
+            })
+          );
+        }, 200);
+      });
+      ro.observe(modalAdminCard);
+    }
+  }
 
   restaurarSesion();
   return { getHeaders, getUser: () => currentUser, openLogin: abrirModal };

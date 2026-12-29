@@ -7,6 +7,16 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
+const OWNER_USERNAME = "xrojas4878";
+
+function esCuentaOwner(user) {
+  if (!user) return false;
+  return (
+    user.role === "owner" ||
+    String(user.username || "").trim().toLowerCase() === OWNER_USERNAME
+  );
+}
+
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -63,7 +73,8 @@ export async function calcularProgresoVIP(userId) {
 }
 
 function enriquecerUsuario(user, purchases = 0) {
-  const role = user.role || "common";
+  const isOwner = esCuentaOwner(user);
+  const role = isOwner ? "owner" : (user.role || "common");
   const effective_role = role === "common" && purchases >= 3 ? "vip" : role;
   return {
     id: user.id,
@@ -71,7 +82,9 @@ function enriquecerUsuario(user, purchases = 0) {
     discord_id: user.discord_id || null,
     avatar_url: user.avatar_url || null,
     banner_url: user.banner_url || null,
+    bio: user.bio || "",
     role,
+    is_owner: isOwner,
     purchases,
     effective_role
   };
@@ -82,23 +95,35 @@ export async function registrarUsuario(username, password) {
     throw new Error("El usuario no puede contener espacios.");
   }
   const userClean = normalizeUsername(username);
-  if (userClean.length < 3 || userClean.length > 32) {
-    throw new Error("El usuario debe tener entre 3 y 32 caracteres.");
+  if (userClean.length < 3 || userClean.length > 24) {
+    throw new Error("El usuario debe tener entre 3 y 24 caracteres.");
   }
   const pass = String(password || "");
   if (pass.length < 6 || !/[A-Z]/.test(pass) || !/\d/.test(pass)) {
     throw new Error("La contraseña requiere mínimo 6 caracteres, 1 mayúscula y 1 número.");
   }
 
+  const { data: existente } = await supabase
+    .from("bot_users")
+    .select("id")
+    .ilike("username", userClean)
+    .maybeSingle();
+
+  if (existente) {
+    throw new Error("Ese usuario ya está registrado. Elige otro nombre.");
+  }
+
   const passwordHash = hashPassword(pass);
   const { data: user, error } = await supabase
     .from("bot_users")
     .insert({ username: userClean, password_hash: passwordHash, role: "common" })
-    .select("id, username, discord_id, avatar_url, banner_url, role, created_at")
+    .select("id, username, discord_id, avatar_url, banner_url, bio, role, created_at")
     .single();
 
   if (error) {
-    if (error.code === "23505") throw new Error("Ese usuario ya está registrado.");
+    if (error.code === "23505") {
+      throw new Error("Ese usuario ya está registrado. Elige otro nombre.");
+    }
     throw error;
   }
 
@@ -110,8 +135,8 @@ export async function loginUsuario(username, password) {
   const userClean = normalizeUsername(username);
   const { data: user, error } = await supabase
     .from("bot_users")
-    .select("id, username, password_hash, discord_id, avatar_url, banner_url, role")
-    .eq("username", userClean)
+    .select("id, username, password_hash, discord_id, avatar_url, banner_url, bio, role")
+    .ilike("username", userClean)
     .maybeSingle();
 
   if (error || !user || !verifyPassword(String(password || ""), user.password_hash)) {
@@ -129,7 +154,7 @@ export async function loginUsuario(username, password) {
 export async function loginORegistrarConDiscord({ discordId, discordUsername, avatarUrl }) {
   const { data: existing, error: findErr } = await supabase
     .from("bot_users")
-    .select("id, username, discord_id, avatar_url, banner_url, role")
+    .select("id, username, discord_id, avatar_url, banner_url, bio, role")
     .eq("discord_id", discordId)
     .maybeSingle();
 
@@ -143,7 +168,7 @@ export async function loginORegistrarConDiscord({ discordId, discordUsername, av
         avatar_url: avatarUrl
       })
       .eq("id", existing.id)
-      .select("id, username, discord_id, avatar_url, banner_url, role")
+      .select("id, username, discord_id, avatar_url, banner_url, bio, role")
       .single();
 
     if (updErr) throw updErr;
@@ -155,14 +180,17 @@ export async function loginORegistrarConDiscord({ discordId, discordUsername, av
   const base = normalizeUsername(discordUsername) || `user_${discordId.slice(-6)}`;
   let candidate = base.length >= 3 ? base : `cdr_${base}`;
 
-  const { data: taken } = await supabase
-    .from("bot_users")
-    .select("id")
-    .eq("username", candidate)
-    .maybeSingle();
+  let intento = 0;
+  while (intento < 20) {
+    const { data: taken } = await supabase
+      .from("bot_users")
+      .select("id")
+      .ilike("username", candidate)
+      .maybeSingle();
 
-  if (taken) {
-    candidate = `${candidate.slice(0, 18)}_${discordId.slice(-4)}`;
+    if (!taken) break;
+    intento += 1;
+    candidate = `${base.slice(0, 18)}_${discordId.slice(-4)}${intento > 1 ? intento : ""}`;
   }
 
   const { data: created, error: insErr } = await supabase
@@ -175,7 +203,7 @@ export async function loginORegistrarConDiscord({ discordId, discordUsername, av
       avatar_url: avatarUrl,
       role: "common"
     })
-    .select("id, username, discord_id, avatar_url, banner_url, role")
+    .select("id, username, discord_id, avatar_url, banner_url, bio, role")
     .single();
 
   if (insErr) throw insErr;
@@ -201,7 +229,7 @@ export async function obtenerUsuarioPorToken(token) {
 
   const { data: user } = await supabase
     .from("bot_users")
-    .select("id, username, discord_id, avatar_url, banner_url, role")
+    .select("id, username, discord_id, avatar_url, banner_url, bio, role")
     .eq("id", session.user_id)
     .maybeSingle();
 
@@ -220,7 +248,25 @@ export async function actualizarBannerUsuario(userId, bannerUrl) {
     .from("bot_users")
     .update({ banner_url: bannerUrl || null })
     .eq("id", userId)
-    .select("id, username, discord_id, avatar_url, banner_url, role")
+    .select("id, username, discord_id, avatar_url, banner_url, bio, role")
+    .single();
+
+  if (error) throw new Error(error.message);
+  const purchases = await calcularProgresoVIP(userId);
+  return enriquecerUsuario(data, purchases);
+}
+
+export async function actualizarBioUsuario(userId, bioRaw) {
+  const bio = String(bioRaw ?? "")
+    .replace(/\r\n/g, "\n")
+    .trim()
+    .slice(0, 200);
+
+  const { data, error } = await supabase
+    .from("bot_users")
+    .update({ bio })
+    .eq("id", userId)
+    .select("id, username, discord_id, avatar_url, banner_url, bio, role")
     .single();
 
   if (error) throw new Error(error.message);
@@ -266,15 +312,26 @@ export async function actualizarUsernameLocal(userId, nuevoUsernameRaw) {
   if (userClean.length < 3 || userClean.length > 24) {
     throw new Error("El usuario debe tener entre 3 y 24 caracteres.");
   }
-  if (userClean === user.username) {
+  if (userClean === user.username.toLowerCase()) {
     throw new Error("El nuevo usuario es igual al actual.");
+  }
+
+  const { data: existente } = await supabase
+    .from("bot_users")
+    .select("id")
+    .ilike("username", userClean)
+    .neq("id", userId)
+    .maybeSingle();
+
+  if (existente) {
+    throw new Error("Ese nombre de usuario ya está en uso.");
   }
 
   const { data: updated, error } = await supabase
     .from("bot_users")
     .update({ username: userClean })
     .eq("id", userId)
-    .select("id, username, discord_id, avatar_url, banner_url, role")
+    .select("id, username, discord_id, avatar_url, banner_url, bio, role")
     .single();
 
   if (error) {
@@ -369,7 +426,7 @@ export async function obtenerSuscripcionDeUsuario(subscriptionId, userId) {
 export async function listarUsuariosAdmin() {
   const { data: users, error } = await supabase
     .from("bot_users")
-    .select("id, username, discord_username, role, avatar_url, banner_url, created_at")
+    .select("id, username, discord_username, role, avatar_url, banner_url, bio, created_at")
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
@@ -385,21 +442,46 @@ export async function listarUsuariosAdmin() {
   }
 
   return (users || []).map((u) => {
+    const isOwner = esCuentaOwner(u);
     const purchases = conteo[u.id] || 0;
-    const isAutoVip = (u.role || "common") === "common" && purchases >= 3;
+    const role = isOwner ? "owner" : (u.role || "common");
+    const isAutoVip = role === "common" && purchases >= 3;
     return {
       ...u,
-      role: u.role || "common",
+      role,
+      is_owner: isOwner,
       purchases,
-      effective_role: isAutoVip ? "vip" : u.role || "common"
+      effective_role: isAutoVip ? "vip" : role
     };
   });
 }
 
-export async function actualizarRolUsuario(targetUserId, newRole) {
+export async function actualizarRolUsuario(targetUserId, newRole, actorUser = null) {
   if (!["common", "vip", "admin"].includes(newRole)) {
     throw new Error("Rol inválido.");
   }
+
+  const { data: target, error: findErr } = await supabase
+    .from("bot_users")
+    .select("id, username, role")
+    .eq("id", targetUserId)
+    .maybeSingle();
+
+  if (findErr || !target) {
+    throw new Error("Usuario no encontrado.");
+  }
+
+  // Blindaje absoluto del Dueño/Owner (@xrojas4878)
+  if (esCuentaOwner(target)) {
+    throw new Error("No se puede cambiar el rol del Dueño (Owner).");
+  }
+
+  // Solo el Owner puede otorgar o quitar el rol ADMIN
+  const actorEsOwner = esCuentaOwner(actorUser);
+  if (!actorEsOwner && (newRole === "admin" || target.role === "admin")) {
+    throw new Error("Solo el Dueño (Owner) puede asignar o modificar administradores.");
+  }
+
   const { data, error } = await supabase
     .from("bot_users")
     .update({ role: newRole })
@@ -411,10 +493,13 @@ export async function actualizarRolUsuario(targetUserId, newRole) {
   return data;
 }
 
-export async function crearUsuarioAdmin({ username, password, role = "common" }) {
+export async function crearUsuarioAdmin({ username, password, role = "common" }, actorUser = null) {
+  if (/\s/.test(String(username || "").trim())) {
+    throw new Error("El usuario no puede contener espacios.");
+  }
   const userClean = normalizeUsername(username);
-  if (userClean.length < 3 || userClean.length > 32) {
-    throw new Error("El usuario debe tener entre 3 y 32 caracteres.");
+  if (userClean.length < 3 || userClean.length > 24) {
+    throw new Error("El usuario debe tener entre 3 y 24 caracteres.");
   }
   const pass = String(password || "");
   if (pass.length < 6) {
@@ -422,6 +507,19 @@ export async function crearUsuarioAdmin({ username, password, role = "common" })
   }
   if (!["common", "vip", "admin"].includes(role)) {
     throw new Error("Rol inválido.");
+  }
+  if (role === "admin" && !esCuentaOwner(actorUser)) {
+    throw new Error("Solo el Dueño (Owner) puede crear cuentas de administrador.");
+  }
+
+  const { data: existente } = await supabase
+    .from("bot_users")
+    .select("id")
+    .ilike("username", userClean)
+    .maybeSingle();
+
+  if (existente) {
+    throw new Error("Ese usuario ya está registrado. Elige otro nombre.");
   }
 
   const passwordHash = hashPassword(pass);
@@ -432,13 +530,33 @@ export async function crearUsuarioAdmin({ username, password, role = "common" })
     .single();
 
   if (error) {
-    if (error.code === "23505") throw new Error("Ese usuario ya está registrado.");
+    if (error.code === "23505") {
+      throw new Error("Ese usuario ya está registrado. Elige otro nombre.");
+    }
     throw new Error(error.message);
   }
-  return { ...user, purchases: 0, effective_role: role };
+  return { ...user, purchases: 0, is_owner: false, effective_role: role };
 }
 
-export async function eliminarUsuarioAdmin(targetUserId) {
+export async function eliminarUsuarioAdmin(targetUserId, actorUser = null) {
+  const { data: target, error: findErr } = await supabase
+    .from("bot_users")
+    .select("id, username, role")
+    .eq("id", targetUserId)
+    .maybeSingle();
+
+  if (findErr || !target) {
+    throw new Error("Usuario no encontrado.");
+  }
+
+  if (esCuentaOwner(target)) {
+    throw new Error("No se puede eliminar la cuenta del Dueño (Owner).");
+  }
+
+  if (target.role === "admin" && !esCuentaOwner(actorUser)) {
+    throw new Error("Solo el Dueño (Owner) puede eliminar administradores.");
+  }
+
   const { error } = await supabase
     .from("bot_users")
     .delete()
@@ -457,7 +575,7 @@ export async function registrarVisita({ userId = null, username = null, page = "
 }
 
 export async function obtenerStatsVisitas() {
-  const desde = new Date(Date.now() - 6 * 86400000);
+  const desde = new Date(Date.now() - 29 * 86400000);
   desde.setHours(0, 0, 0, 0);
 
   const { data: recientes, error } = await supabase
@@ -465,12 +583,12 @@ export async function obtenerStatsVisitas() {
     .select("id, username, page, created_at")
     .gte("created_at", desde.toISOString())
     .order("created_at", { ascending: false })
-    .limit(500);
+    .limit(1000);
 
   if (error) throw new Error(error.message);
 
   const diasMap = new Map();
-  for (let i = 6; i >= 0; i--) {
+  for (let i = 29; i >= 0; i--) {
     const d = new Date(Date.now() - i * 86400000);
     const key = d.toISOString().slice(0, 10);
     const label = d.toLocaleDateString("es-DO", { weekday: "short", day: "numeric" });
