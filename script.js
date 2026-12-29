@@ -5,9 +5,11 @@ const API_BASE =
   window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
     ? "http://localhost:3000"
     : "https://cdr-comunity-api.onrender.com";
+
 const ZELLE_REQUEST_ENDPOINT = `${API_BASE}/api/payments/zelle/request`;
 const PAYPAL_CREATE_ENDPOINT = `${API_BASE}/api/payments/paypal/create-order`;
 const PAYPAL_CAPTURE_ENDPOINT = `${API_BASE}/api/payments/paypal/capture-order`;
+const PRICES_ENDPOINT = `${API_BASE}/api/prices`;
 const WHATSAPP_BOT = "13858379851";
 
 for (const id of ["c1", "c2"]) {
@@ -219,10 +221,11 @@ const authUI = initAuthUI({
   }
 });
 
-// Venta modular de Bot R + Selector de métodos
+// Venta modular de Bot R + Precios dinámicos desde el backend
 let planSeleccionado = "monthly";
 let mesesBot = 1;
 let metodoSeleccionado = "zelle";
+let preciosDinamicos = { weekly: 3, monthly: 5, quarterly: 10 };
 
 const planCards = document.querySelectorAll(".plan-card");
 const precioMensual = document.getElementById("precio-mensual");
@@ -239,36 +242,25 @@ const boxZelle = document.getElementById("box-zelle");
 const inputZelleSender = document.getElementById("zelle-sender");
 const inputZelleRef = document.getElementById("zelle-ref");
 
-function crearEnlaceWhatsAppBot(mensaje) {
-  const digits = WHATSAPP_BOT.replace(/\D/g, "");
-  return `https://wa.me/${digits}?text=${encodeURIComponent(mensaje)}`;
-}
-
-function mostrarBotonPostCheckout(textoHtml, mensajeWhatsApp, textoBoton = "Enviar mensaje a Bot R por WhatsApp") {
-  if (!avisoVenta) return;
-  const waUrl = crearEnlaceWhatsAppBot(mensajeWhatsApp);
-  avisoVenta.innerHTML = `
-    <div class="post-checkout-box">
-      <div class="post-checkout-msg">${textoHtml}</div>
-      <a class="btn-wa-post" href="${waUrl}" target="_blank" rel="noopener noreferrer">
-        ${textoBoton}
-      </a>
-    </div>
-  `;
-}
-
 function obtenerTotalVenta() {
-  if (planSeleccionado === "weekly") return 3;
-  if (planSeleccionado === "quarterly") return 10;
-  return mesesBot * 5;
+  if (planSeleccionado === "weekly") return preciosDinamicos.weekly;
+  if (planSeleccionado === "quarterly") return preciosDinamicos.quarterly;
+  return mesesBot * preciosDinamicos.monthly;
 }
 
 function actualizarUIPlanes() {
-  if (precioMensual) precioMensual.textContent = `$${mesesBot * 5}`;
+  const elWeekly = document.querySelector('[data-plan="weekly"] .precio-num');
+  const elQuarterly = document.querySelector('[data-plan="quarterly"] .precio-num');
+
+  if (elWeekly) elWeekly.textContent = `$${preciosDinamicos.weekly}`;
+  if (elQuarterly) elQuarterly.textContent = `$${preciosDinamicos.quarterly}`;
+  if (precioMensual) precioMensual.textContent = `$${mesesBot * preciosDinamicos.monthly}`;
   if (cantMeses) cantMeses.textContent = mesesBot === 1 ? "1 mes" : `${mesesBot} meses`;
+
   planCards.forEach(card => {
     card.classList.toggle("plan-activo", card.dataset.plan === planSeleccionado);
   });
+
   if (textoComprarBot) {
     const total = obtenerTotalVenta();
     textoComprarBot.textContent =
@@ -279,6 +271,22 @@ function actualizarUIPlanes() {
           : `AZUL PRÓXIMAMENTE — $${total} USD`;
   }
 }
+
+async function cargarPreciosPublicos() {
+  try {
+    const res = await fetch(PRICES_ENDPOINT);
+    const data = await res.json().catch(() => ({}));
+    if (data.prices) {
+      if (data.prices.weekly) preciosDinamicos.weekly = Number(data.prices.weekly.amount_usd);
+      if (data.prices.monthly) preciosDinamicos.monthly = Number(data.prices.monthly.amount_usd);
+      if (data.prices.quarterly) preciosDinamicos.quarterly = Number(data.prices.quarterly.amount_usd);
+      actualizarUIPlanes();
+    }
+  } catch {}
+}
+
+window.addEventListener("cdr:prices-updated", cargarPreciosPublicos);
+cargarPreciosPublicos();
 
 planCards.forEach(card => {
   card.addEventListener("click", e => {
@@ -322,7 +330,6 @@ btnComprarBot?.addEventListener("click", async () => {
     return;
   }
 
-  // Obligar a iniciar sesión antes de cualquier checkout (Zelle o PayPal)
   if (!currentAuthHeaders?.Authorization) {
     if (avisoVenta) {
       avisoVenta.textContent =
@@ -376,18 +383,12 @@ btnComprarBot?.addEventListener("click", async () => {
         })
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        const refTxt = inputZelleRef?.value?.trim() || "sin referencia";
-        const waMsg = `Hola Bot R, acabo de enviar mi comprobante de Zelle.\nPlan: ${planSeleccionado}\nMonto: $${obtenerTotalVenta()} USD\nReferencia: ${refTxt}`;
-        mostrarBotonPostCheckout(
-          data.message || "Comprobante recibido. Tu pago quedó en revisión.",
-          waMsg,
-          "Avisar al Bot R por WhatsApp"
-        );
-        if (inputZelleRef) inputZelleRef.value = "";
-      } else if (avisoVenta) {
-        avisoVenta.textContent = data.error || "No se pudo registrar el pago Zelle.";
+      if (avisoVenta) {
+        avisoVenta.textContent = res.ok
+          ? data.message
+          : (data.error || "No se pudo registrar el pago Zelle.");
       }
+      if (res.ok && inputZelleRef) inputZelleRef.value = "";
     } catch {
       if (avisoVenta) avisoVenta.textContent = "Error de red al enviar Zelle.";
     }
@@ -398,7 +399,7 @@ btnComprarBot?.addEventListener("click", async () => {
 (async function revisarRetornoPayPal() {
   const params = new URLSearchParams(window.location.search);
   const pago = params.get("pago");
-  const token = params.get("token"); // PayPal devuelve ?token=ORDER_ID
+  const token = params.get("token");
 
   if (pago === "cancel" && avisoVenta) {
     avisoVenta.textContent = "El pago fue cancelado.";
@@ -417,19 +418,9 @@ btnComprarBot?.addEventListener("click", async () => {
     });
     const data = await res.json().catch(() => ({}));
     if (data.ready && data.key && avisoVenta) {
-      const waMsg = `Hola Bot R, acabo de completar mi pago por PayPal.\nEsta es mi licencia (key): ${data.key}`;
-      mostrarBotonPostCheckout(
-        `Pago confirmado. Tu key (guárdala ahora, solo se muestra una vez): <code>${data.key}</code>`,
-        waMsg,
-        "Enviar mi key a Bot R por WhatsApp"
-      );
+      avisoVenta.innerHTML = `Pago confirmado. Tu key (guárdala ahora, solo se muestra una vez): <code>${data.key}</code>`;
     } else if (data.alreadyClaimed && avisoVenta) {
-      const waMsg = "Hola Bot R, acabo de completar mi pago por PayPal y quiero activar mi licencia.";
-      mostrarBotonPostCheckout(
-        "Este pago ya fue procesado. Revisa tu historial en Mi Perfil.",
-        waMsg,
-        "Escribir a Bot R por WhatsApp"
-      );
+      avisoVenta.textContent = "Este pago ya fue procesado. Revisa tu historial en Mi Perfil.";
     } else if (avisoVenta) {
       avisoVenta.textContent = data.error || "No se pudo confirmar el pago de PayPal.";
     }
