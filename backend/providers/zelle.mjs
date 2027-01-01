@@ -1,17 +1,35 @@
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { obtenerPrecios } from "../admin-config.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-function calcularPlan(planCode, monthsQty) {
-  if (planCode === "weekly") return { months: 0, amountUsd: 3, days: 7 };
-  if (planCode === "quarterly") return { months: 3, amountUsd: 10, days: 90 };
+async function calcularPlan(planCode, monthsQty) {
+  const precios = await obtenerPrecios();
+  if (planCode === "weekly") {
+    return {
+      months: 0,
+      amountUsd: precios.weekly.amount_usd,
+      days: precios.weekly.days || 7
+    };
+  }
+  if (planCode === "quarterly") {
+    return {
+      months: 3,
+      amountUsd: precios.quarterly.amount_usd,
+      days: precios.quarterly.days || 90
+    };
+  }
   if (planCode === "monthly") {
     const months = Math.max(1, Math.min(24, Number(monthsQty) || 1));
-    return { months, amountUsd: months * 5, days: months * 30 };
+    return {
+      months,
+      amountUsd: months * precios.monthly.amount_usd,
+      days: months * (precios.monthly.days || 30)
+    };
   }
   throw new Error("Plan inválido.");
 }
@@ -41,7 +59,7 @@ export async function crearSolicitudZelle({
     throw new Error("Ingresa el nombre del titular que envía por Zelle.");
   }
 
-  const plan = calcularPlan(planCode, monthsQty);
+  const plan = await calcularPlan(planCode, monthsQty);
   const refHash = crypto
     .createHash("sha256")
     .update(`zelle:${refClean.toLowerCase()}`)
@@ -108,7 +126,7 @@ export async function aprobarSolicitudZelle({ subscriptionId, adminNote = "" }) 
     throw new Error(`La solicitud ya está en estado: ${sub.status}.`);
   }
 
-  const plan = calcularPlan(sub.plan_code, sub.months_qty);
+  const plan = await calcularPlan(sub.plan_code, sub.months_qty);
   const { plainKey, keyHash, keyPrefix } = generarKeySegura();
   const startsAt = new Date();
   const expiresAt = new Date(startsAt.getTime() + plan.days * 86400000);

@@ -5,10 +5,13 @@ import {
   registrarUsuario,
   loginUsuario,
   loginORegistrarConDiscord,
+  loginORegistrarConGoogle,
   obtenerUsuarioPorToken,
   actualizarBannerUsuario,
+  actualizarAvatarUsuario,
   actualizarBioUsuario,
   subirBannerASupabase,
+  subirAvatarASupabase,
   actualizarUsernameLocal,
   actualizarPasswordLocal,
   cerrarSesion,
@@ -19,7 +22,11 @@ import {
   crearUsuarioAdmin,
   eliminarUsuarioAdmin,
   registrarVisita,
-  obtenerStatsVisitas
+  obtenerStatsVisitas,
+  registrarCompraCuentaAdmin,
+  listarComprasCuentasAdmin,
+  listarComprasCuentasUsuario,
+  eliminarCompraCuentaAdmin
 } from "./auth.mjs";
 import {
   crearSolicitudZelle,
@@ -35,6 +42,13 @@ import {
   obtenerRegistroCambios,
   registrarCambioAdmin
 } from "./admin-config.mjs";
+import {
+  obtenerResumenAmigos,
+  buscarUsuariosParaAgregar,
+  enviarSolicitudAmistad,
+  aceptarSolicitudAmistad,
+  eliminarRelacionAmistad
+} from "./friends.mjs";
 
 const app = express();
 const oauthStates = new Map();
@@ -112,7 +126,7 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 
-// ---- PRECIOS PÚBLICOS (fuente única de verdad) ----
+// ---- PRECIOS PÚBLICOS ----
 app.get("/api/prices", async (_req, res) => {
   try {
     const prices = await obtenerPrecios();
@@ -190,6 +204,76 @@ app.get("/api/auth/discord/callback", async (req, res) => {
   } catch (err) {
     console.error("Error en OAuth2 Discord:", err);
     return res.redirect(`${frontendUrl}/?auth_error=discord_servidor`);
+  }
+});
+
+// ---- AUTH GOOGLE OAUTH2 ----
+app.get("/api/auth/google", (_req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI;
+  if (!clientId || !redirectUri) {
+    return res.status(500).send("Falta configurar GOOGLE_CLIENT_ID o GOOGLE_REDIRECT_URI.");
+  }
+
+  const state = crearOAuthState();
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: "openid email profile",
+    access_type: "offline",
+    prompt: "select_account",
+    state
+  });
+
+  return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+});
+
+app.get("/api/auth/google/callback", async (req, res) => {
+  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5500";
+  const { code, state, error } = req.query;
+
+  if (error || !code || !state || !validarOAuthState(String(state))) {
+    return res.redirect(`${frontendUrl}/?auth_error=google_cancelado`);
+  }
+
+  try {
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code: String(code),
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+        grant_type: "authorization_code"
+      })
+    });
+
+    const tokenData = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) {
+      return res.redirect(`${frontendUrl}/?auth_error=google_token`);
+    }
+
+    const userRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` }
+    });
+    const googleUser = await userRes.json();
+    if (!userRes.ok || !googleUser.sub) {
+      return res.redirect(`${frontendUrl}/?auth_error=google_perfil`);
+    }
+
+    const { token } = await loginORegistrarConGoogle({
+      googleId: String(googleUser.sub),
+      email: googleUser.email ? String(googleUser.email) : null,
+      name: String(googleUser.name || googleUser.given_name || "usuario"),
+      avatarUrl: googleUser.picture ? String(googleUser.picture) : null
+    });
+
+    return res.redirect(`${frontendUrl}/?auth_token=${encodeURIComponent(token)}`);
+  } catch (err) {
+    console.error("Error en OAuth2 Google:", err);
+    return res.redirect(`${frontendUrl}/?auth_error=google_servidor`);
   }
 });
 
@@ -290,6 +374,73 @@ app.delete("/api/profile/banner", async (req, res) => {
   }
 });
 
+// ---- FOTO DE PERFIL / AVATAR (solo usuarios SIN Discord) ----
+app.post("/api/profile/avatar", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+
+    if (user.discord_id) {
+      return res.status(403).json({
+        error: "Las cuentas vinculadas con Discord usan su foto de perfil de Discord."
+      });
+    }
+
+    const { dataUrl } = req.body || {};
+    if (!dataUrl || typeof dataUrl !== "string") {
+      return res.status(400).json({ error: "No se recibió ninguna imagen." });
+    }
+
+    const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/i);
+    if (!match) {
+      return res.status(400).json({ error: "Formato no permitido. Usa PNG, JPG, WEBP o GIF." });
+    }
+
+    const mimeType = match[1].toLowerCase();
+    const isGif = mimeType === "image/gif";
+    const buffer = Buffer.from(match[2], "base64");
+    const maxBytes = isGif ? 5 * 1024 * 1024 : 3 * 1024 * 1024;
+
+    if (buffer.length > maxBytes) {
+      return res.status(400).json({
+        error: isGif ? "El GIF no puede superar los 5 MB." : "La imagen no puede superar los 3 MB."
+      });
+    }
+
+    const extMap = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+    const publicUrl = await subirAvatarASupabase({
+      userId: user.id,
+      buffer,
+      mimeType,
+      ext: extMap[mimeType]
+    });
+
+    const updatedUser = await actualizarAvatarUsuario(user.id, publicUrl);
+    return res.json({ ok: true, avatar_url: publicUrl, user: updatedUser });
+  } catch (err) {
+    console.error("Error subiendo avatar:", err);
+    return res.status(500).json({ error: err?.message || "No se pudo subir la foto de perfil." });
+  }
+});
+
+app.delete("/api/profile/avatar", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+
+    if (user.discord_id) {
+      return res.status(403).json({
+        error: "Las cuentas vinculadas con Discord no pueden quitar su avatar aquí."
+      });
+    }
+
+    const updatedUser = await actualizarAvatarUsuario(user.id, null);
+    return res.json({ ok: true, avatar_url: null, user: updatedUser });
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || "No se pudo quitar la foto de perfil." });
+  }
+});
+
 // ---- DESCRIPCIÓN / BIO DE PERFIL ----
 app.patch("/api/profile/bio", async (req, res) => {
   try {
@@ -316,9 +467,9 @@ app.patch("/api/profile/username", async (req, res) => {
   try {
     const user = await obtenerUsuarioPorToken(leerBearer(req));
     if (!user) return res.status(401).json({ error: "Sesión no válida." });
-    if (user.discord_id) {
+    if (user.discord_id || user.google_id) {
       return res.status(403).json({
-        error: "Las cuentas de Discord no pueden cambiar su usuario aquí."
+        error: "Las cuentas vinculadas a Discord o Google no pueden cambiar su usuario aquí."
       });
     }
     const { username } = req.body || {};
@@ -333,9 +484,9 @@ app.patch("/api/profile/password", async (req, res) => {
   try {
     const user = await obtenerUsuarioPorToken(leerBearer(req));
     if (!user) return res.status(401).json({ error: "Sesión no válida." });
-    if (user.discord_id) {
+    if (user.discord_id || user.google_id) {
       return res.status(403).json({
-        error: "Las cuentas de Discord no usan contraseña local."
+        error: "Las cuentas vinculadas a Discord o Google no usan contraseña local."
       });
     }
     const { current_password, new_password } = req.body || {};
@@ -346,13 +497,72 @@ app.patch("/api/profile/password", async (req, res) => {
   }
 });
 
-// ---- HISTORIAL PRIVADO POR USUARIO ----
+// ---- AMIGOS (MODULAR) ----
+app.get("/api/friends", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+    const data = await obtenerResumenAmigos(user.id);
+    return res.json(data);
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || "Error cargando amigos." });
+  }
+});
+
+app.get("/api/friends/search", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+    const results = await buscarUsuariosParaAgregar(user.id, req.query.q || "");
+    return res.json({ results });
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || "Error buscando usuarios." });
+  }
+});
+
+app.post("/api/friends/request", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+    const out = await enviarSolicitudAmistad(user.id, req.body?.username || "");
+    return res.json(out);
+  } catch (err) {
+    return res.status(400).json({ error: err?.message || "No se pudo enviar la solicitud." });
+  }
+});
+
+app.post("/api/friends/:id/accept", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+    const out = await aceptarSolicitudAmistad(user.id, req.params.id);
+    return res.json(out);
+  } catch (err) {
+    return res.status(400).json({ error: err?.message || "No se pudo aceptar la solicitud." });
+  }
+});
+
+app.delete("/api/friends/:id", async (req, res) => {
+  try {
+    const user = await obtenerUsuarioPorToken(leerBearer(req));
+    if (!user) return res.status(401).json({ error: "Sesión no válida." });
+    const out = await eliminarRelacionAmistad(user.id, req.params.id);
+    return res.json(out);
+  } catch (err) {
+    return res.status(400).json({ error: err?.message || "No se pudo eliminar la relación." });
+  }
+});
+
+// ---- HISTORIAL PRIVADO POR USUARIO (Bot R + Cuentas) ----
 app.get("/api/my-subscriptions", async (req, res) => {
   const user = await obtenerUsuarioPorToken(leerBearer(req));
   if (!user) return res.status(401).json({ error: "Inicia sesión para ver tu historial." });
   try {
-    const items = await obtenerHistorialUsuario(user.id);
-    return res.json({ items });
+    const [items, accounts] = await Promise.all([
+      obtenerHistorialUsuario(user.id),
+      listarComprasCuentasUsuario(user.id)
+    ]);
+    return res.json({ items, accounts });
   } catch (err) {
     console.error("Error cargando historial:", err);
     return res.status(500).json({ error: "No se pudo cargar el historial." });
@@ -598,6 +808,58 @@ app.get("/api/admin/audit-log", async (req, res) => {
     return res.json({ logs });
   } catch (err) {
     return res.status(500).json({ error: err.message });
+  }
+});
+
+// ---- ADMIN / OWNER: COMPRAS DE CUENTAS ----
+app.get("/api/admin/account-purchases", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    const purchases = await listarComprasCuentasAdmin(50);
+    return res.json({ purchases });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/admin/account-purchases", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    const { user_id, account_name, region, account_value, price_usd } = req.body || {};
+    const result = await registrarCompraCuentaAdmin({
+      userId: user_id,
+      accountName: account_name,
+      region,
+      accountValue: account_value,
+      priceUsd: price_usd,
+      admin
+    });
+    await registrarCambioAdmin({
+      admin,
+      action: "CUENTA_VENDIDA",
+      detail: `Registró la cuenta "${result.purchase.account_name}" (Región: ${result.purchase.region}, Valor: ${result.purchase.account_value}, Precio: $${result.purchase.price_usd} USD) para @${result.purchase.username}`
+    });
+    return res.status(201).json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo registrar la compra." });
+  }
+});
+
+app.delete("/api/admin/account-purchases/:id", async (req, res) => {
+  const admin = await requerirAdmin(req, res);
+  if (!admin) return;
+  try {
+    const deleted = await eliminarCompraCuentaAdmin(req.params.id);
+    await registrarCambioAdmin({
+      admin,
+      action: "CUENTA_ELIMINADA",
+      detail: `Eliminó la compra de cuenta "${deleted.account_name}" de @${deleted.username}`
+    });
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || "No se pudo eliminar el registro." });
   }
 });
 

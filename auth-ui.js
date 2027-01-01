@@ -7,6 +7,14 @@
   const avatarPerfilBtn = document.getElementById("avatar-perfil-btn");
   const perfilAvatar = document.getElementById("perfil-avatar");
 
+  const lblCambiarAvatar = document.getElementById("lbl-cambiar-avatar");
+  const inputAvatarFile = document.getElementById("input-avatar-file");
+  const avatarPreviewActions = document.getElementById("avatar-preview-actions");
+  const btnGuardarAvatar = document.getElementById("btn-guardar-avatar");
+  const btnCancelarAvatar = document.getElementById("btn-cancelar-avatar");
+  const btnQuitarAvatar = document.getElementById("btn-quitar-avatar");
+  const avatarMsg = document.getElementById("avatar-msg");
+
   const perfilBanner = document.getElementById("perfil-banner");
   const inputBannerFile = document.getElementById("input-banner-file");
   const btnQuitarBanner = document.getElementById("btn-quitar-banner");
@@ -52,11 +60,13 @@
   const adminUsersList = document.getElementById("admin-users-list");
 
   const tabAdminUsers = document.getElementById("tab-admin-users");
+  const tabAdminAccounts = document.getElementById("tab-admin-accounts");
   const tabAdminVisits = document.getElementById("tab-admin-visits");
   const tabAdminPrices = document.getElementById("tab-admin-prices");
   const tabAdminLogs = document.getElementById("tab-admin-logs");
 
   const adminPanelUsers = document.getElementById("admin-panel-users");
+  const adminPanelAccounts = document.getElementById("admin-panel-accounts");
   const adminPanelVisits = document.getElementById("admin-panel-visits");
   const adminPanelPrices = document.getElementById("admin-panel-prices");
   const adminPanelLogs = document.getElementById("admin-panel-logs");
@@ -66,6 +76,15 @@
   const adminNewPass = document.getElementById("admin-new-pass");
   const adminNewRole = document.getElementById("admin-new-role");
   const adminMsg = document.getElementById("admin-msg");
+
+  const adminAddAccountForm = document.getElementById("admin-add-account-form");
+  const adminAccUser = document.getElementById("admin-acc-user");
+  const adminAccName = document.getElementById("admin-acc-name");
+  const adminAccRegion = document.getElementById("admin-acc-region");
+  const adminAccValue = document.getElementById("admin-acc-value");
+  const adminAccPrice = document.getElementById("admin-acc-price");
+  const adminAccountsMsg = document.getElementById("admin-accounts-msg");
+  const adminAccountsList = document.getElementById("admin-accounts-list");
 
   const adminPricesList = document.getElementById("admin-prices-list");
   const adminPricesMsg = document.getElementById("admin-prices-msg");
@@ -108,6 +127,7 @@
   const passReqList = document.getElementById("pass-req-list");
 
   const ADMIN_USERS_API = `${apiBase}/api/admin/users`;
+  const ADMIN_ACCOUNTS_API = `${apiBase}/api/admin/account-purchases`;
   const ADMIN_VISITS_API = `${apiBase}/api/admin/visits`;
   const ADMIN_PRICES_API = `${apiBase}/api/admin/prices`;
   const ADMIN_LOGS_API = `${apiBase}/api/admin/audit-log`;
@@ -117,6 +137,7 @@
   let mode = "login";
   let currentToken = localStorage.getItem(TOKEN_KEY) || "";
   let currentUser = null;
+  let pendingAvatarDataUrl = "";
   let cacheUsuariosAdmin = [];
   let cacheVisitasData = null;
   let rangoVisitasActual = 7;
@@ -147,10 +168,32 @@
     return currentToken ? { Authorization: `Bearer ${currentToken}` } : {};
   }
 
+  function mostrarMsgAvatar(texto, esError = false) {
+    if (!avatarMsg) return;
+    avatarMsg.textContent = texto || "";
+    avatarMsg.classList.toggle("is-error", esError);
+    avatarMsg.hidden = !texto;
+  }
+
+  function mostrarPreviewAvatar(mostrar) {
+    if (avatarPreviewActions) avatarPreviewActions.hidden = !mostrar;
+    if (btnQuitarAvatar) {
+      btnQuitarAvatar.hidden =
+        mostrar || !currentUser?.avatar_url || Boolean(currentUser?.discord_id);
+    }
+  }
+
   function actualizarAvatares() {
     const url = currentUser?.avatar_url || DEFAULT_AVATAR;
     if (avatarPerfilBtn) avatarPerfilBtn.src = url;
-    if (perfilAvatar) perfilAvatar.src = url;
+    if (perfilAvatar) perfilAvatar.src = pendingAvatarDataUrl || url;
+
+    const esCuentaLocal = Boolean(currentUser && !currentUser.discord_id);
+    if (lblCambiarAvatar) lblCambiarAvatar.hidden = !esCuentaLocal;
+    if (btnQuitarAvatar) {
+      btnQuitarAvatar.hidden =
+        !(esCuentaLocal && currentUser?.avatar_url && !pendingAvatarDataUrl);
+    }
 
     if (perfilBanner) {
       const bannerUrl = currentUser?.banner_url || "";
@@ -233,7 +276,6 @@
       btnAbrirAdmin.hidden = !esStaff(user);
     }
 
-    // Mostrar la pestaña Precios exclusivamente al Dueño (Owner)
     const owner = esOwner(user);
     if (tabAdminPrices) {
       tabAdminPrices.hidden = !owner;
@@ -251,6 +293,9 @@
     if (currentUser) {
       aplicarBadgeYProgreso(currentUser);
       renderBioPerfil();
+      window.CDRFriends?.refresh();
+    } else {
+      window.CDRFriends?.hide();
     }
     if (typeof onAuthChange === "function") {
       onAuthChange({ token: currentToken, user: currentUser, headers: getHeaders() });
@@ -276,14 +321,17 @@
     renderBioPerfil();
 
     if (accountSettingsBox) {
-      accountSettingsBox.hidden = Boolean(currentUser?.discord_id);
+      accountSettingsBox.hidden = Boolean(currentUser?.discord_id || currentUser?.google_id);
     }
     if (accountSettingsPanel) accountSettingsPanel.hidden = true;
     if (settingsMsg) settingsMsg.hidden = true;
-    if (newUsernameInput && currentUser && !currentUser.discord_id) {
+    if (newUsernameInput && currentUser && !currentUser.discord_id && !currentUser.google_id) {
       newUsernameInput.value = currentUser.username || "";
     }
 
+    pendingAvatarDataUrl = "";
+    mostrarPreviewAvatar(false);
+    mostrarMsgAvatar("");
     mostrarMsgBanner("");
     actualizarAvatares();
     aplicarBadgeYProgreso(currentUser);
@@ -341,6 +389,14 @@
     setTimeout(() => { adminMsg.hidden = true; }, 3500);
   }
 
+  function mostrarMsgAccounts(texto, esError = false) {
+    if (!adminAccountsMsg) return;
+    adminAccountsMsg.hidden = false;
+    adminAccountsMsg.textContent = texto;
+    adminAccountsMsg.style.color = esError ? "#ff6b6b" : "#4ade80";
+    setTimeout(() => { adminAccountsMsg.hidden = true; }, 3500);
+  }
+
   function mostrarMsgPrecios(texto, esError = false) {
     if (!adminPricesMsg) return;
     adminPricesMsg.hidden = false;
@@ -352,6 +408,7 @@
   function activarTabAdmin(activa) {
     const tabs = [
       [tabAdminUsers, adminPanelUsers],
+      [tabAdminAccounts, adminPanelAccounts],
       [tabAdminVisits, adminPanelVisits],
       [tabAdminPrices, adminPanelPrices],
       [tabAdminLogs, adminPanelLogs]
@@ -370,21 +427,40 @@
       const res = await fetch(`${apiBase}/api/my-subscriptions`, { headers: getHeaders() });
       const data = await res.json().catch(() => ({}));
       const items = data.items || [];
-      if (!items.length) {
+      const accounts = data.accounts || [];
+      if (!items.length && !accounts.length) {
         historialLista.innerHTML = `<p class="admin-empty">Aún no tienes compras registradas.</p>`;
         return;
       }
-      historialLista.innerHTML = items
+
+      const botHtml = items
         .map(
           (item) => `
           <div class="historial-item">
             <div>
-              <strong>${item.plan_code}</strong> · $${item.amount_usd} ${item.currency || "USD"}
+              <strong>Bot R · ${item.plan_code}</strong> · $${item.amount_usd} ${item.currency || "USD"}
               <div class="historial-meta">Estado: ${item.status} · Key: ${item.key_prefix || "Pendiente"}</div>
             </div>
           </div>`
         )
         .join("");
+
+      const accHtml = accounts
+        .map((acc) => {
+          const fecha = new Date(acc.created_at).toLocaleDateString("es-DO", {
+            day: "2-digit", month: "short", year: "numeric"
+          });
+          return `
+          <div class="historial-item historial-item-account">
+            <div>
+              <strong>Cuenta · ${acc.account_name}</strong> · $${acc.price_usd} USD
+              <div class="historial-meta">Región: ${acc.region} · Valor: ${acc.account_value} · ${fecha}</div>
+            </div>
+          </div>`;
+        })
+        .join("");
+
+      historialLista.innerHTML = accHtml + botHtml;
     } catch {
       historialLista.innerHTML = `<p class="admin-empty">No se pudo cargar el historial.</p>`;
     }
@@ -519,6 +595,104 @@
       mostrarMsgAdmin(`Usuario @${data.user.username} agregado.`);
     } catch (err) {
       mostrarMsgAdmin(err.message || "Error al agregar usuario.", true);
+    }
+  });
+
+  function llenarSelectCompradores() {
+    if (!adminAccUser) return;
+    const prev = adminAccUser.value;
+    adminAccUser.innerHTML = `<option value="">Selecciona @usuario...</option>` +
+      cacheUsuariosAdmin
+        .map((u) => `<option value="${u.id}">@${u.username}</option>`)
+        .join("");
+    if (prev) adminAccUser.value = prev;
+  }
+
+  async function cargarComprasCuentasAdmin() {
+    if (!adminAccountsList) return;
+    llenarSelectCompradores();
+    adminAccountsList.classList.add("audit-log-grid");
+    adminAccountsList.innerHTML = `<span class="admin-empty">Cargando ventas de cuentas...</span>`;
+    try {
+      const res = await fetch(ADMIN_ACCOUNTS_API, { headers: getHeaders() });
+      const data = await res.json().catch(() => ({}));
+      const list = data.purchases || [];
+      if (!list.length) {
+        adminAccountsList.innerHTML = `<span class="admin-empty">Aún no hay ventas de cuentas registradas.</span>`;
+        return;
+      }
+      adminAccountsList.innerHTML = list.map((p) => {
+        const fecha = new Date(p.created_at).toLocaleString("es-DO", {
+          day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+        return `
+          <article class="audit-log-card log-create">
+            <div class="audit-log-top">
+              <div class="audit-log-actor">
+                <strong class="audit-log-user">@${p.username}</strong>
+                <span class="audit-log-badge">$${p.price_usd} USD</span>
+              </div>
+              <div class="audit-log-actor">
+                <time class="audit-log-time">${fecha}</time>
+                <button type="button" class="btn-admin-del btn-del-account" data-id="${p.id}" title="Eliminar venta">×</button>
+              </div>
+            </div>
+            <p class="audit-log-detail">
+              <strong>${p.account_name}</strong> · Región: ${p.region} · Valor: ${p.account_value}
+            </p>
+          </article>`;
+      }).join("");
+
+      adminAccountsList.querySelectorAll(".btn-del-account").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("¿Eliminar este registro de venta de cuenta?")) return;
+          btn.disabled = true;
+          try {
+            const res = await fetch(`${ADMIN_ACCOUNTS_API}/${btn.dataset.id}`, {
+              method: "DELETE",
+              headers: getHeaders()
+            });
+            if (!res.ok) throw new Error("No se pudo eliminar.");
+            mostrarMsgAccounts("Registro eliminado.");
+            cargarComprasCuentasAdmin();
+          } catch (err) {
+            mostrarMsgAccounts(err.message, true);
+            btn.disabled = false;
+          }
+        });
+      });
+    } catch {
+      adminAccountsList.innerHTML = `<span class="admin-empty">Error al cargar ventas de cuentas.</span>`;
+    }
+  }
+
+  adminAddAccountForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(ADMIN_ACCOUNTS_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({
+          user_id: adminAccUser?.value,
+          account_name: adminAccName?.value.trim(),
+          region: adminAccRegion?.value.trim(),
+          account_value: adminAccValue?.value.trim(),
+          price_usd: Number(adminAccPrice?.value)
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "No se pudo registrar la venta.");
+      adminAddAccountForm.reset();
+      const targetUser = cacheUsuariosAdmin.find((u) => String(u.id) === String(data.purchase.user_id));
+      if (targetUser) targetUser.purchases = data.purchases;
+      mostrarMsgAccounts(
+        data.became_vip
+          ? `Venta registrada. ¡@${data.purchase.username} subió a VIP!`
+          : `Venta registrada para @${data.purchase.username} (${data.purchases}/3 compras).`
+      );
+      cargarComprasCuentasAdmin();
+    } catch (err) {
+      mostrarMsgAccounts(err.message || "Error al registrar.", true);
     }
   });
 
@@ -788,8 +962,20 @@
     }
   }
 
+  function obtenerMetaAccionLog(action) {
+    const act = String(action || "").toUpperCase();
+    if (act.includes("ROL")) return { cls: "log-role", label: "ROL ACTUALIZADO" };
+    if (act.includes("PRECIO")) return { cls: "log-price", label: "PRECIO ACTUALIZADO" };
+    if (act.includes("CUENTA_VENDIDA")) return { cls: "log-create", label: "CUENTA VENDIDA" };
+    if (act.includes("CUENTA_ELIMINADA")) return { cls: "log-delete", label: "CUENTA ELIMINADA" };
+    if (act.includes("CREADO")) return { cls: "log-create", label: "USUARIO CREADO" };
+    if (act.includes("ELIMINADO")) return { cls: "log-delete", label: "USUARIO ELIMINADO" };
+    return { cls: "log-default", label: act.replace(/_/g, " ") || "CAMBIO" };
+  }
+
   async function cargarLogsAdmin() {
     if (!adminLogsList) return;
+    adminLogsList.classList.add("audit-log-grid");
     adminLogsList.innerHTML = `<span class="admin-empty">Cargando registro...</span>`;
     try {
       const res = await fetch(ADMIN_LOGS_API, { headers: getHeaders() });
@@ -803,14 +989,18 @@
         const fecha = new Date(l.created_at).toLocaleString("es-DO", {
           day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
         });
+        const meta = obtenerMetaAccionLog(l.action);
         return `
-          <div class="visit-row-clean" style="flex-direction:column;align-items:flex-start;gap:3px;">
-            <div style="display:flex;justify-content:space-between;width:100%;">
-              <strong>@${l.admin_username} · ${l.action}</strong>
-              <span class="visit-time">${fecha}</span>
+          <article class="audit-log-card ${meta.cls}">
+            <div class="audit-log-top">
+              <div class="audit-log-actor">
+                <strong class="audit-log-user">@${l.admin_username}</strong>
+                <span class="audit-log-badge">${meta.label}</span>
+              </div>
+              <time class="audit-log-time">${fecha}</time>
             </div>
-            <span style="font-size:0.76rem;color:var(--muted);">${l.detail}</span>
-          </div>`;
+            <p class="audit-log-detail">${l.detail}</p>
+          </article>`;
       }).join("");
     } catch {
       adminLogsList.innerHTML = `<span class="admin-empty">Error al cargar el registro.</span>`;
@@ -819,6 +1009,11 @@
 
   tabAdminUsers?.addEventListener("click", () => {
     activarTabAdmin(tabAdminUsers);
+  });
+
+  tabAdminAccounts?.addEventListener("click", () => {
+    activarTabAdmin(tabAdminAccounts);
+    cargarComprasCuentasAdmin();
   });
 
   tabAdminVisits?.addEventListener("click", () => {
@@ -850,6 +1045,7 @@
       const data = await res.json().catch(() => ({}));
       cacheUsuariosAdmin = data.users || [];
       renderListaAdmin(adminSearch?.value || "");
+      llenarSelectCompradores();
     } catch {
       adminUsersList.innerHTML = `<span class="admin-empty">Error al cargar usuarios.</span>`;
     }
@@ -973,6 +1169,99 @@
     }
   });
 
+  inputAvatarFile?.addEventListener("change", () => {
+    const file = inputAvatarFile.files?.[0];
+    if (!file || !currentUser || currentUser.discord_id) return;
+
+    const validos = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+    if (!validos.includes(file.type)) {
+      mostrarMsgAvatar("Formato no válido. Usa PNG, JPG, WEBP o GIF.", true);
+      inputAvatarFile.value = "";
+      return;
+    }
+
+    const isGif = file.type === "image/gif";
+    const maxBytes = isGif ? 5 * 1024 * 1024 : 3 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      mostrarMsgAvatar(
+        isGif ? "El GIF no puede superar los 5 MB." : "La imagen no puede superar los 3 MB.",
+        true
+      );
+      inputAvatarFile.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingAvatarDataUrl = String(reader.result || "");
+      if (perfilAvatar) perfilAvatar.src = pendingAvatarDataUrl;
+      mostrarPreviewAvatar(true);
+      mostrarMsgAvatar("Vista previa lista. Pulsa Guardar foto para confirmar.");
+    };
+    reader.readAsDataURL(file);
+  });
+
+  btnCancelarAvatar?.addEventListener("click", () => {
+    pendingAvatarDataUrl = "";
+    if (inputAvatarFile) inputAvatarFile.value = "";
+    actualizarAvatares();
+    mostrarPreviewAvatar(false);
+    mostrarMsgAvatar("");
+  });
+
+  btnGuardarAvatar?.addEventListener("click", async () => {
+    if (!pendingAvatarDataUrl || !currentUser || currentUser.discord_id) return;
+    btnGuardarAvatar.disabled = true;
+    mostrarMsgAvatar("Subiendo foto de perfil...");
+    try {
+      const res = await fetch(`${apiBase}/api/profile/avatar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({ dataUrl: pendingAvatarDataUrl })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        mostrarMsgAvatar(data.error || "No se pudo guardar la foto.", true);
+        return;
+      }
+      currentUser = data.user || { ...currentUser, avatar_url: data.avatar_url };
+      pendingAvatarDataUrl = "";
+      if (inputAvatarFile) inputAvatarFile.value = "";
+      actualizarAvatares();
+      mostrarPreviewAvatar(false);
+      mostrarMsgAvatar("Foto de perfil actualizada.");
+      setTimeout(() => mostrarMsgAvatar(""), 2500);
+    } catch {
+      mostrarMsgAvatar("Error de conexión al subir la foto.", true);
+    } finally {
+      btnGuardarAvatar.disabled = false;
+    }
+  });
+
+  btnQuitarAvatar?.addEventListener("click", async () => {
+    if (!currentUser || currentUser.discord_id) return;
+    mostrarMsgAvatar("Quitando foto...");
+    try {
+      const res = await fetch(`${apiBase}/api/profile/avatar`, {
+        method: "DELETE",
+        headers: getHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        mostrarMsgAvatar(data.error || "No se pudo quitar la foto.", true);
+        return;
+      }
+      currentUser = data.user || { ...currentUser, avatar_url: null };
+      pendingAvatarDataUrl = "";
+      actualizarAvatares();
+      mostrarPreviewAvatar(false);
+      mostrarMsgAvatar("Foto restaurada a la silueta por defecto.");
+      setTimeout(() => mostrarMsgAvatar(""), 2500);
+    } catch {
+      mostrarMsgAvatar("Error de conexión.", true);
+    }
+  });
+
   btnAbrirPerfil?.addEventListener("click", abrirModal);
   btnCerrar?.addEventListener("click", cerrarModal);
   btnLogoCerrar?.addEventListener("click", cerrarModal);
@@ -1021,6 +1310,7 @@
     } catch {}
     currentToken = "";
     currentUser = null;
+    pendingAvatarDataUrl = "";
     localStorage.removeItem(TOKEN_KEY);
     notify();
     cerrarModal();
@@ -1064,10 +1354,15 @@
   document.getElementById("btn-discord-auth")?.addEventListener("click", () => {
     window.location.href = `${apiBase}/api/auth/discord`;
   });
+
+  document.getElementById("btn-google-auth")?.addEventListener("click", () => {
+    window.location.href = `${apiBase}/api/auth/google`;
+  });
+
   const params = new URLSearchParams(window.location.search);
-  const tokenDiscord = params.get("auth_token");
-  if (tokenDiscord) {
-    currentToken = tokenDiscord;
+  const tokenOAuth = params.get("auth_token");
+  if (tokenOAuth) {
+    currentToken = tokenOAuth;
     localStorage.setItem(TOKEN_KEY, currentToken);
     params.delete("auth_token");
     const q = params.toString();

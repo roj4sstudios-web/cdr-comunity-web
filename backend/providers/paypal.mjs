@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { cifrarKey } from "../crypto-key.mjs";
+import { obtenerPrecios } from "../admin-config.mjs";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -12,12 +13,29 @@ const PAYPAL_BASE =
     ? "https://api-m.paypal.com"
     : "https://api-m.sandbox.paypal.com";
 
-export function calcularPlan(planCode, monthsQty = 1) {
-  if (planCode === "weekly") return { months: 0, days: 7, amountUsd: 3 };
-  if (planCode === "quarterly") return { months: 3, days: 90, amountUsd: 10 };
+export async function calcularPlan(planCode, monthsQty = 1) {
+  const precios = await obtenerPrecios();
+  if (planCode === "weekly") {
+    return {
+      months: 0,
+      days: precios.weekly.days || 7,
+      amountUsd: precios.weekly.amount_usd
+    };
+  }
+  if (planCode === "quarterly") {
+    return {
+      months: 3,
+      days: precios.quarterly.days || 90,
+      amountUsd: precios.quarterly.amount_usd
+    };
+  }
   if (planCode === "monthly") {
     const months = Math.max(1, Math.min(24, Number(monthsQty) || 1));
-    return { months, days: months * 30, amountUsd: months * 5 };
+    return {
+      months,
+      days: months * (precios.monthly.days || 30),
+      amountUsd: months * precios.monthly.amount_usd
+    };
   }
   throw new Error("Plan inválido.");
 }
@@ -60,7 +78,7 @@ export async function crearOrdenPayPal({
   legalAcceptedAt,
   userId = null
 }) {
-  const plan = calcularPlan(planCode, monthsQty);
+  const plan = await calcularPlan(planCode, monthsQty);
   const token = await obtenerAccessToken();
 
   const returnUrl =
@@ -68,7 +86,6 @@ export async function crearOrdenPayPal({
   const cancelUrl =
     process.env.PAYPAL_CANCEL_URL || "http://localhost:5500/?pago=cancel";
 
-  // Empaquetamos los metadatos en custom_id para validarlos al capturar
   const customPayload = JSON.stringify({
     p: planCode,
     m: plan.months || 1,
@@ -158,7 +175,7 @@ export async function capturarOrdenPayPal({ orderId, userIdFallback = null }) {
     throw evErr;
   }
 
-  const plan = calcularPlan(meta.p, meta.m);
+  const plan = await calcularPlan(meta.p, meta.m);
   const { plainKey, keyHash, keyPrefix } = generarKeySegura();
   const startsAt = new Date();
   const expiresAt = new Date(startsAt.getTime() + plan.days * 86400000);
