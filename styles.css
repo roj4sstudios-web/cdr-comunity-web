@@ -2804,3 +2804,26 @@ html[data-theme="light"] .audit-log-card {
   color: #8f8f8f;
   text-align: center;
 }
+
+@media (max-width: 640px) {
+  .cdr-friends-panel {
+    position: fixed;
+    top: 58px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  .cdr-f-tabs {
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .cdr-f-tab {
+    flex: 1;
+    text-align: center;
+    padding: 6px 6px;
+    font-size: 0.8rem;
+  }
+}
